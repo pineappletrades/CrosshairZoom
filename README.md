@@ -8,6 +8,8 @@ so nothing is injected into any game or app.
 
 ![Settings window](screenshots/settings_window.png)
 
+![Outlines](screenshots/settings_outlines.png)
+
 ## Scripts
 
 | Script | What it does |
@@ -39,6 +41,7 @@ so nothing is injected into any game or app.
 - Shape: circle, box, rectangle, hexagon, star, Star of David or heart
 - **Bubble appears at** X / Y: where the bubble shows on screen
 - **Zooms in from** X / Y: the spot it magnifies (default: screen center / crosshair)
+- While the settings window is open, a **blue outline** shows where the bubble appears and a **red outline** shows the area it zooms in from
 - Each position has **Pick on screen** (click a spot) and **Center**; **Center both** resets both
 - Zoom key: **Change key...** then press any keyboard key or mouse button (Esc cancels)
 - Hold to zoom, or toggle on / off

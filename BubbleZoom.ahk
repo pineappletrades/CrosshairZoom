@@ -68,10 +68,14 @@ if !mag {
     ExitApp()
 }
 
-; Don't let the bubble magnify itself
-hwndList := Buffer(A_PtrSize)
-NumPut("Ptr", host.Hwnd, hwndList)
-DllCall("Magnification\MagSetWindowFilterList", "Ptr", mag, "UInt", 0, "Int", 1, "Ptr", hwndList)
+global outlinesOn := false
+global outSrc := MakeOutline("FF2020")   ; red  = zooms in from here
+global outPos := MakeOutline("2080FF")   ; blue = bubble appears here
+
+; Don't let the bubble magnify itself or the outlines
+hwndList := Buffer(A_PtrSize * 3)
+NumPut("Ptr", host.Hwnd, "Ptr", outSrc.gui.Hwnd, "Ptr", outPos.gui.Hwnd, hwndList)
+DllCall("Magnification\MagSetWindowFilterList", "Ptr", mag, "UInt", 0, "Int", 3, "Ptr", hwndList)
 
 Layout()
 if !BindKey(HOLD_KEY)
@@ -162,24 +166,7 @@ Layout() {
     DllCall("SetWindowPos", "Ptr", mag, "Ptr", 0, "Int", 0, "Int", 0
         , "Int", SIZE, "Int", SIZE, "UInt", 0x14)   ; NOZORDER | NOACTIVATE
 
-    win := "ahk_id " host.Hwnd
-    switch SHAPE {
-        case "circle":
-            WinSetRegion("0-0 W" SIZE " H" SIZE " E", win)
-        case "rectangle":                   ; 2:1 wide rectangle
-            WinSetRegion("0-" Round(SIZE / 4) " W" SIZE " H" Round(SIZE / 2), win)
-        case "hexagon":                     ; flat-top hexagon
-            q := Round(SIZE / 4), h := Round(SIZE / 2), f := SIZE
-            WinSetRegion(q "-0 " (f - q) "-0 " f "-" h " " (f - q) "-" f " " q "-" f " 0-" h, win)
-        case "star":                        ; 5-point star
-            WinSetRegion(StarPoints(5, 0.382), win)
-        case "david":                       ; 6-point Star of David
-            WinSetRegion(StarPoints(6, 0.57735), win)
-        case "heart":
-            WinSetRegion(HeartPoints(), win)
-        default:                            ; box
-            WinSetRegion(, win)
-    }
+    WinSetRegion(ShapeRegion(SIZE, 0), "ahk_id " host.Hwnd)
 
     m := Buffer(36, 0)                   ; 3x3 scale matrix
     NumPut("Float", ZOOM, m, 0)
@@ -188,28 +175,100 @@ Layout() {
     DllCall("Magnification\MagSetWindowTransform", "Ptr", mag, "Ptr", m)
 }
 
-; Outline of an n-point star that fits the bubble (points alternate outer/inner)
-StarPoints(n, innerRatio) {
-    c := SIZE / 2, ro := SIZE / 2, ri := ro * innerRatio, pts := ""
-    loop 2 * n {
-        a := -1.5707963 + (A_Index - 1) * 3.14159265 / n     ; start pointing up
-        rad := Mod(A_Index, 2) ? ro : ri
-        pts .= Round(c + rad * Cos(a)) "-" Round(c + rad * Sin(a)) " "
+; Region string for the current shape, sized sz x sz, shifted by off pixels
+ShapeRegion(sz, off) {
+    switch SHAPE {
+        case "circle":
+            return off "-" off " W" sz " H" sz " E"
+        case "rectangle":                   ; 2:1 wide rectangle
+            return off "-" (off + Round(sz / 4)) " W" sz " H" Round(sz / 2)
+        case "hexagon":                     ; flat-top hexagon
+            q := sz / 4
+            return Pts([[q, 0], [sz - q, 0], [sz, sz / 2], [sz - q, sz], [q, sz], [0, sz / 2]], off)
+        case "star":                        ; 5-point star
+            return StarPoints(5, 0.382, sz, off)
+        case "david":                       ; 6-point Star of David
+            return StarPoints(6, 0.57735, sz, off)
+        case "heart":
+            return HeartPoints(sz, off)
+        default:                            ; box
+            return off "-" off " W" sz " H" sz
     }
-    return Trim(pts)
 }
 
-; Outline of a heart that fits the bubble (classic heart curve, 48 points)
-HeartPoints() {
-    pts := ""
+Pts(list, off) {
+    out := ""
+    for p in list
+        out .= Round(p[1] + off) "-" Round(p[2] + off) " "
+    return Trim(out)
+}
+
+; n-point star (points alternate outer/inner radius), pointing up
+StarPoints(n, innerRatio, sz, off) {
+    c := sz / 2, ri := c * innerRatio, list := []
+    loop 2 * n {
+        a := -1.5707963 + (A_Index - 1) * 3.14159265 / n
+        rad := Mod(A_Index, 2) ? c : ri
+        list.Push([c + rad * Cos(a), c + rad * Sin(a)])
+    }
+    return Pts(list, off)
+}
+
+; Heart (classic heart curve, 48 points)
+HeartPoints(sz, off) {
+    list := []
     loop 48 {
         t  := (A_Index - 1) * 6.2831853 / 48
         sn := Sin(t)
         x  := 16 * sn * sn * sn
         y  := 13 * Cos(t) - 5 * Cos(2 * t) - 2 * Cos(3 * t) - Cos(4 * t)
-        pts .= Round(SIZE / 2 + x * SIZE / 34) "-" Round(SIZE / 2 - (y + 2.6) * SIZE / 34) " "
+        list.Push([sz / 2 + x * sz / 34, sz / 2 - (y + 2.6) * sz / 34])
     }
-    return Trim(pts)
+    return Pts(list, off)
+}
+
+; ================= Outlines (shown while the settings window is open) =================
+; Red  = the area being zoomed in on (zooms from)
+; Blue = where the bubble will appear
+
+; A click-through, always-on-top colored ring in the current shape
+MakeOutline(color) {
+    g := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x20")
+    g.BackColor := color
+    inner := g.Add("Text", "x0 y0 w10 h10 BackgroundFF00FF")   ; magenta = see-through
+    g.Show("Hide w10 h10")
+    WinSetTransColor("FF00FF", "ahk_id " g.Hwnd)
+    return {gui: g, inner: inner}
+}
+
+DrawOutline(o, cx, cy, sz, thick := 3) {
+    sz := Max(Round(sz), 2 * thick + 6)
+    o.gui.Move(Round(cx - sz / 2), Round(cy - sz / 2), sz, sz)
+    WinSetRegion(ShapeRegion(sz, 0), "ahk_id " o.gui.Hwnd)
+    o.inner.Move(0, 0, sz, sz)
+    WinSetRegion(ShapeRegion(sz - 2 * thick, thick), "ahk_id " o.inner.Hwnd)
+}
+
+UpdateOutlines() {
+    if !outlinesOn
+        return
+    DrawOutline(outPos, POSX, POSY, SIZE)
+    DrawOutline(outSrc, SRCX, SRCY, SIZE / ZOOM)
+    outPos.gui.Show("NA")
+    outSrc.gui.Show("NA")
+}
+
+ShowOutlines() {
+    global outlinesOn
+    outlinesOn := true
+    UpdateOutlines()
+}
+
+HideOutlines() {
+    global outlinesOn
+    outlinesOn := false
+    outPos.gui.Hide()
+    outSrc.gui.Hide()
 }
 
 ShapeIndex(s) {
@@ -286,6 +345,7 @@ Apply() {
     IniWrite(SRCY,     INI, "Bubble", "SrcY")
     IniWrite(MODE,     INI, "Bubble", "Mode")
     SyncGui()
+    UpdateOutlines()
     if !(sg && WinActive("ahk_id " sg.Hwnd)) {
         ToolTip("Zoom " Format("{:.2f}", ZOOM) "x  |  Size " SIZE "px  |  " SHAPE_NAMES[ShapeIndex(SHAPE)])
         SetTimer(() => ToolTip(), -1200)
@@ -323,6 +383,7 @@ SyncGui() {
 ShowSettings() {
     global sg, zoomSl, zoomTxt, sizeSl, sizeTxt, shapeDD, keyTxt, keyBtn
     global xEdit, yEdit, sxEdit, syEdit, rHold, rToggle
+    ShowOutlines()
     if sg {
         sg.Show()
         return
@@ -378,7 +439,7 @@ ShowSettings() {
     sg.SetFont("s9 c808080")
     sg.Add("Text", "xm y+12 w300", "Changes apply instantly and are saved automatically.")
 
-    sg.OnEvent("Close", (*) => sg.Hide())
+    sg.OnEvent("Close", (*) => (HideOutlines(), sg.Hide()))
     SyncGui()
     sg.Show("AutoSize")
 }
@@ -428,8 +489,12 @@ PickPosition(which) {
     loop {
         if GetKeyState("Escape", "P")
             break
+        MouseGetPos(&mx, &my)
+        if (which = "pos")
+            DrawOutline(outPos, mx, my, SIZE)          ; blue follows the mouse
+        else
+            DrawOutline(outSrc, mx, my, SIZE / ZOOM)   ; red follows the mouse
         if GetKeyState("LButton", "P") {
-            MouseGetPos(&mx, &my)
             KeyWait("LButton")
             (which = "pos") ? SetPos(mx, my) : SetSrc(mx, my)
             break
@@ -437,6 +502,7 @@ PickPosition(which) {
         Sleep(10)
     }
     ToolTip()
+    UpdateOutlines()                      ; snap back if cancelled
     sg.Show()
     ZoomOn(), SetTimer(ZoomOff, -2000)
 }
