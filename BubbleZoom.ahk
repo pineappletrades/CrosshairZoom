@@ -10,7 +10,7 @@
 ; F4:      Open settings window (also: tray icon -> Settings)
 ; F9/F8:   Zoom in / out
 ; F7/F6:   Bubble bigger / smaller
-; F5:      Switch shape (circle -> box -> hexagon)
+; F5:      Cycle shape (circle, box, rectangle, hexagon, star, Star of David)
 ; F10:     Quit
 ; Tip: run your game in Borderless Windowed.
 ; ------------------------------------------------------------
@@ -18,6 +18,8 @@
 CoordMode("Mouse", "Screen")
 
 ; ===== Defaults =====
+global SHAPES      := ["circle", "box", "rectangle", "hexagon", "star", "david"]
+global SHAPE_NAMES := ["Circle", "Box", "Rectangle", "Hexagon", "Star", "Star of David"]
 global DEF_ZOOM := 2.0, DEF_SIZE := 300, DEF_SHAPE := "circle", DEF_KEY := "XButton2"
 global DEF_MODE := "hold"      ; "hold" = zoom while held, "toggle" = press once on / once off
 global REFRESH  := 8            ; ms between frames (8 = ~120 fps)
@@ -38,7 +40,7 @@ global MODE     := IniRead(INI, "Bubble", "Mode", DEF_MODE)
 
 global showing := false, syncing := false, boundKey := "", keyDown := false
 global sg := 0, zoomSl := 0, zoomTxt := 0, sizeSl := 0, sizeTxt := 0
-global rCircle := 0, rBox := 0, rHex := 0, keyTxt := 0, keyBtn := 0
+global shapeDD := 0, keyTxt := 0, keyBtn := 0
 global xEdit := 0, yEdit := 0, sxEdit := 0, syEdit := 0, rHold := 0, rToggle := 0
 
 DllCall("LoadLibrary", "Str", "Magnification.dll", "Ptr")
@@ -86,7 +88,7 @@ F9:: SetZoom(ZOOM + 0.25)
 F8:: SetZoom(ZOOM - 0.25)
 F7:: SetSize(SIZE + 50)
 F6:: SetSize(SIZE - 50)
-F5:: SetShape(SHAPE = "circle" ? "box" : SHAPE = "box" ? "hexagon" : "circle")
+F5:: SetShape(SHAPES[Mod(ShapeIndex(SHAPE), SHAPES.Length) + 1])
 F10:: ExitApp()
 
 ; Scroll wheel changes zoom ONLY while the bubble is showing
@@ -160,20 +162,46 @@ Layout() {
     DllCall("SetWindowPos", "Ptr", mag, "Ptr", 0, "Int", 0, "Int", 0
         , "Int", SIZE, "Int", SIZE, "UInt", 0x14)   ; NOZORDER | NOACTIVATE
 
-    if (SHAPE = "circle")
-        WinSetRegion("0-0 W" SIZE " H" SIZE " E", "ahk_id " host.Hwnd)
-    else if (SHAPE = "hexagon") {
-        ; flat-top hexagon: 6 corner points around the bubble square
-        q := Round(SIZE / 4), h := Round(SIZE / 2), f := SIZE
-        WinSetRegion(q "-0 " (f - q) "-0 " f "-" h " " (f - q) "-" f " " q "-" f " 0-" h, "ahk_id " host.Hwnd)
-    } else
-        WinSetRegion(, "ahk_id " host.Hwnd)
+    win := "ahk_id " host.Hwnd
+    switch SHAPE {
+        case "circle":
+            WinSetRegion("0-0 W" SIZE " H" SIZE " E", win)
+        case "rectangle":                   ; 2:1 wide rectangle
+            WinSetRegion("0-" Round(SIZE / 4) " W" SIZE " H" Round(SIZE / 2), win)
+        case "hexagon":                     ; flat-top hexagon
+            q := Round(SIZE / 4), h := Round(SIZE / 2), f := SIZE
+            WinSetRegion(q "-0 " (f - q) "-0 " f "-" h " " (f - q) "-" f " " q "-" f " 0-" h, win)
+        case "star":                        ; 5-point star
+            WinSetRegion(StarPoints(5, 0.382), win)
+        case "david":                       ; 6-point Star of David
+            WinSetRegion(StarPoints(6, 0.57735), win)
+        default:                            ; box
+            WinSetRegion(, win)
+    }
 
     m := Buffer(36, 0)                   ; 3x3 scale matrix
     NumPut("Float", ZOOM, m, 0)
     NumPut("Float", ZOOM, m, 16)
     NumPut("Float", 1.0,  m, 32)
     DllCall("Magnification\MagSetWindowTransform", "Ptr", mag, "Ptr", m)
+}
+
+; Outline of an n-point star that fits the bubble (points alternate outer/inner)
+StarPoints(n, innerRatio) {
+    c := SIZE / 2, ro := SIZE / 2, ri := ro * innerRatio, pts := ""
+    loop 2 * n {
+        a := -1.5707963 + (A_Index - 1) * 3.14159265 / n     ; start pointing up
+        rad := Mod(A_Index, 2) ? ro : ri
+        pts .= Round(c + rad * Cos(a)) "-" Round(c + rad * Sin(a)) " "
+    }
+    return Trim(pts)
+}
+
+ShapeIndex(s) {
+    for i, v in SHAPES
+        if (v = s)
+            return i
+    return 1
 }
 
 ; Point the magnifier at the zoom target and redraw
@@ -244,7 +272,7 @@ Apply() {
     IniWrite(MODE,     INI, "Bubble", "Mode")
     SyncGui()
     if !(sg && WinActive("ahk_id " sg.Hwnd)) {
-        ToolTip("Zoom " Format("{:.2f}", ZOOM) "x  |  Size " SIZE "px  |  " SHAPE)
+        ToolTip("Zoom " Format("{:.2f}", ZOOM) "x  |  Size " SIZE "px  |  " SHAPE_NAMES[ShapeIndex(SHAPE)])
         SetTimer(() => ToolTip(), -1200)
     }
 }
@@ -261,9 +289,8 @@ SyncGui() {
         sizeSl.Value := SIZE
     zoomTxt.Text := Format("{:.2f}", ZOOM) "x"
     sizeTxt.Text := SIZE " px"
-    rCircle.Value := (SHAPE = "circle")
-    rBox.Value    := (SHAPE = "box")
-    rHex.Value    := (SHAPE = "hexagon")
+    if (shapeDD.Value != ShapeIndex(SHAPE))
+        shapeDD.Choose(ShapeIndex(SHAPE))
     if (xEdit.Value != String(POSX))
         xEdit.Value := POSX
     if (yEdit.Value != String(POSY))
@@ -279,7 +306,7 @@ SyncGui() {
 }
 
 ShowSettings() {
-    global sg, zoomSl, zoomTxt, sizeSl, sizeTxt, rCircle, rBox, rHex, keyTxt, keyBtn
+    global sg, zoomSl, zoomTxt, sizeSl, sizeTxt, shapeDD, keyTxt, keyBtn
     global xEdit, yEdit, sxEdit, syEdit, rHold, rToggle
     if sg {
         sg.Show()
@@ -303,12 +330,9 @@ ShowSettings() {
 
     ; --- Shape ---
     Heading("Shape", "xm y+10")
-    rCircle := sg.Add("Radio", "xm Group", "Circle")
-    rBox    := sg.Add("Radio", "x+30", "Box")
-    rHex    := sg.Add("Radio", "x+30", "Hexagon")
-    rHex.OnEvent("Click", (*) => SetShape("hexagon"))
-    rCircle.OnEvent("Click", (*) => SetShape("circle"))
-    rBox.OnEvent("Click", (*) => SetShape("box"))
+    shapeDD := sg.Add("DropDownList", "xm w300", SHAPE_NAMES)
+    shapeDD.Choose(ShapeIndex(SHAPE))
+    shapeDD.OnEvent("Change", (c, *) => syncing ? 0 : SetShape(SHAPES[c.Value]))
 
     ; --- Where the bubble appears ---
     Heading("Bubble appears at (X / Y)", "xm y+16")

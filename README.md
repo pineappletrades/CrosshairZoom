@@ -29,14 +29,14 @@ so nothing is injected into any game or app.
 | Scroll wheel (while bubble is showing) | Zoom in / out |
 | F9 / F8 | Zoom in / out (1.25x to 6x) |
 | F7 / F6 | Bubble bigger / smaller (100 to 1000 px) |
-| F5 | Switch shape: circle / box / hexagon |
+| F5 | Cycle shape: circle / box / rectangle / hexagon / star / Star of David |
 | F4 | Open settings window (or tray icon → Settings) |
 | F10 | Quit |
 
 ### Settings window (F4)
 
 - Zoom level and bubble size sliders
-- Shape: circle, box or hexagon
+- Shape: circle, box, rectangle, hexagon, star or Star of David
 - **Bubble appears at** X / Y: where the bubble shows on screen
 - **Zooms in from** X / Y: the spot it magnifies (default: screen center / crosshair)
 - Each position has **Pick on screen** (click a spot) and **Center**; **Center both** resets both
