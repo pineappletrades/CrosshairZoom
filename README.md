@@ -1,61 +1,76 @@
-# BubbleZoom
+# CrosshairZoom
 
-Hold or toggle any key to show a circle or box zoom bubble, placed anywhere on your screen.
-It uses the built-in Windows Magnification API (the same one Windows Magnifier uses),
-so nothing is injected into any game or app.
+A crosshair overlay and a zoom bubble for Windows, in one app.
 
-![All shapes](screenshots/all_shapes.png)
+- **Crosshair overlay**: 8 shapes or your own uploaded image, any color, outline, center dot, rotation, opacity, and position. You get 10 profiles you can switch between with hotkeys.
+- **Zoom bubble**: hold or toggle any key to show a circle, box, rectangle, hexagon, star, Star of David or heart "scope". You choose where it appears and which spot it zooms in from.
 
-![Settings window](screenshots/settings_window.png)
+Both are separate windows drawn on top of your screen with the Windows Magnification API and GDI+. Nothing is injected into any game.
 
-![Outlines](screenshots/settings_outlines.png)
+![Crosshair settings](screenshots/crosshair_in_game.png)
 
-## Scripts
+![Crosshair styles](screenshots/crosshair_styles.png)
 
-| Script | What it does |
-|---|---|
-| `BubbleZoom.ahk` | Zoom bubble in the center: circle or box, adjustable size and zoom |
-| `CenterZoom.ahk` | Zooms the whole screen around the center |
+![Zoom bubble shapes](screenshots/all_shapes.png)
 
 ## Setup
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) (64-bit).
-2. Double-click `BubbleZoom.ahk`.
-3. Set your game to **Borderless Windowed** (exclusive fullscreen ignores the magnifier).
+2. Keep `CrosshairZoom.ahk` and `Crosshair.ahk` in the same folder.
+3. Double-click `CrosshairZoom.ahk`.
+4. Set your game to **Borderless Windowed**, because exclusive fullscreen draws over overlays.
 
-## Controls (BubbleZoom)
+## Hotkeys
 
 | Key | Action |
 |---|---|
-| Your zoom key (default mouse side button) | Show bubble (hold or toggle, your choice) |
-| Scroll wheel (while bubble is showing) | Zoom in / out |
-| F9 / F8 | Zoom in / out (1.25x to 6x) |
-| F7 / F6 | Bubble bigger / smaller (100 to 1000 px) |
-| F5 | Cycle shape: circle / box / rectangle / hexagon / star / Star of David / heart |
-| F4 | Open settings window (or tray icon → Settings) |
+| F2 | Show / hide crosshair |
+| F3 | Crosshair settings |
+| Ctrl+Alt+1 … 0 | Switch crosshair profile 1–10 |
+| F4 | Zoom settings |
+| Zoom key (default mouse side button) | Show zoom bubble (hold or toggle) |
+| Scroll wheel (while bubble shows) | Zoom in / out |
+| F9 / F8 | Zoom in / out |
+| F7 / F6 | Bubble bigger / smaller |
+| F5 | Cycle bubble shape |
 | F10 | Quit |
 
-### Settings window (F4)
+You can also open everything from the tray icon.
 
-- Zoom level and bubble size sliders
-- Shape: circle, box, rectangle, hexagon, star, Star of David or heart
-- **Bubble appears at** X / Y: where the bubble shows on screen
-- **Zooms in from** X / Y: the spot it magnifies (default: screen center / crosshair)
-- While the settings window is open, a **blue outline** shows where the bubble appears and a **red outline** shows the area it zooms in from
-- Each position has **Pick on screen** (click a spot) and **Center**; **Center both** resets both
-- Zoom key: **Change key...** then press any keyboard key or mouse button (Esc cancels)
-- Hold to zoom, or toggle on / off
+## Crosshair settings (F3)
 
-All settings are saved to `BubbleZoom.ini` and restored next launch.
-Defaults (`ZOOM`, `SIZE`, `SHAPE`, `HOLD_KEY`) are at the top of the script.
+![Crosshair settings window](screenshots/crosshair_settings.png)
+
+- **Profiles 1–10**: each one has a name and saves its own settings. **Reset** sets the selected profile back to defaults.
+- **Shape**: Cross, T-shape, X, Circle, Square, Triangle, Dot only, or Image.
+- **Center dot**: works with any shape.
+- **Color**: pick any color in the Windows color picker, or use one of the 8 quick swatches. You can also choose the **outline color**.
+- **Sliders**: length, thickness, gap, outline, dot size, opacity, rotation, and image scale.
+- **Custom image**: upload a PNG, JPG, GIF, BMP or ICO. It's copied into a `crosshairs` folder next to the script. A PNG with a transparent background works best.
+- **Position offset**: X / Y from the screen center, and a **Center crosshair** button.
+
+## Zoom settings (F4)
+
+![Zoom settings window](screenshots/zoom_settings.png)
+
+![Outlines](screenshots/settings_outlines.png)
+
+- **Zoom level and bubble size**: sliders.
+- **Shape**: circle, box, rectangle, hexagon, star, Star of David, or heart.
+- **Bubble appears at** X / Y: where the bubble shows on screen.
+- **Zooms in from** X / Y: the spot it magnifies. The default is the screen center.
+- **Outlines**: while the window is open, a **blue outline** shows where the bubble will appear and a **red outline** shows the area it zooms in from.
+- **Position buttons**: each position has **Pick on screen** and **Center**, and **Center both** resets both.
+- **Zoom key**: click **Change key...**, then press any keyboard key or mouse button. Esc cancels.
+- **Mode**: hold to zoom, or toggle on / off.
+
+All settings are saved to `CrosshairZoom.ini` and restored the next time you launch. If you used the old `BubbleZoom.ini`, its settings are imported automatically.
 
 ## Notes
 
-- This is pixel zoom, not a real FOV change, so the image gets softer at high zoom.
-- If the bubble is black or frozen, switch the game to borderless windowed.
-- Check the rules of any online game before using screen tools in it. Some games
-  treat zoom overlays as an unfair advantage even when nothing is injected.
+- The zoom is pixel zoom, not a real FOV change, so the image gets softer at high zoom.
+- Don't set your zoom key to F2–F10, because those keys are already used by the app.
+- Check the rules of any online game before using overlays in it. Some games treat crosshair or zoom overlays as an unfair advantage, even when nothing is injected.
+- `CenterZoom.ahk` is a separate, simpler script that zooms the whole screen around the center.
 
-## Screenshots
-
-The images in `screenshots/` are mockups that show how the bubble looks. They were not captured in a real game.
+The screenshots are mockups that show how the app looks. They were not captured in a real game.

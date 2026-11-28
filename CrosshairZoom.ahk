@@ -1,13 +1,18 @@
 #Requires AutoHotkey v2.0 64-bit
 #SingleInstance Force
 ; ------------------------------------------------------------
-; BubbleZoom - hold a key to show a zoom bubble (circle or box)
-; anywhere on the screen, zooming in on any spot you choose. Uses the Windows Magnification API
-; (same as Windows Magnifier). Nothing is injected into any game.
+; CrosshairZoom - a crosshair overlay plus a zoom bubble you can place
+; anywhere on screen, zooming in on any spot you choose.
+; Uses the Windows Magnification API and GDI+ overlays.
+; Nothing is injected into any game.
+;
+; F2:      Show / hide crosshair
+; F3:      Crosshair settings (shapes, colors, images, 10 profiles)
+; Ctrl+Alt+1 ... 0:  Switch crosshair profile
 ;
 ; Hold or toggle: your zoom key (default: mouse side button) -> show bubble
 ; Scroll:  Zoom in / out (while holding)
-; F4:      Open settings window (also: tray icon -> Settings)
+; F4:      Zoom settings (also: tray icon)
 ; F9/F8:   Zoom in / out
 ; F7/F6:   Bubble bigger / smaller
 ; F5:      Cycle shape (circle, box, rectangle, hexagon, star, Star of David, heart)
@@ -26,8 +31,10 @@ global REFRESH  := 8            ; ms between frames (8 = ~120 fps)
 global SW := A_ScreenWidth, SH := A_ScreenHeight
 ; ====================
 
-; Load saved settings from BubbleZoom.ini next to this script
-global INI      := A_ScriptDir "\BubbleZoom.ini"
+; Load saved settings from CrosshairZoom.ini next to this script
+global INI      := A_ScriptDir "\CrosshairZoom.ini"
+if !FileExist(INI) && FileExist(A_ScriptDir "\BubbleZoom.ini")      ; keep settings from the old name
+    FileCopy(A_ScriptDir "\BubbleZoom.ini", INI)
 global ZOOM     := Float(IniRead(INI, "Bubble", "Zoom", DEF_ZOOM))
 global SIZE     := Integer(IniRead(INI, "Bubble", "Size", DEF_SIZE))
 global SHAPE    := IniRead(INI, "Bubble", "Shape", DEF_SHAPE)
@@ -58,7 +65,7 @@ host.Show("Hide w" SIZE " h" SIZE)
 WinSetTransparent(255, "ahk_id " host.Hwnd)
 
 ; The magnifier control lives inside the host window
-global mag := DllCall("CreateWindowEx", "UInt", 0, "Str", "Magnifier", "Str", "BubbleZoom"
+global mag := DllCall("CreateWindowEx", "UInt", 0, "Str", "Magnifier", "Str", "CrosshairZoom"
     , "UInt", 0x50000000                       ; WS_CHILD | WS_VISIBLE
     , "Int", 0, "Int", 0, "Int", SIZE, "Int", SIZE
     , "Ptr", host.Hwnd, "Ptr", 0
@@ -72,10 +79,12 @@ global outlinesOn := false
 global outSrc := MakeOutline("FF2020")   ; red  = zooms in from here
 global outPos := MakeOutline("2080FF")   ; blue = bubble appears here
 
-; Don't let the bubble magnify itself or the outlines
-hwndList := Buffer(A_PtrSize * 3)
-NumPut("Ptr", host.Hwnd, "Ptr", outSrc.gui.Hwnd, "Ptr", outPos.gui.Hwnd, hwndList)
-DllCall("Magnification\MagSetWindowFilterList", "Ptr", mag, "UInt", 0, "Int", 3, "Ptr", hwndList)
+CrosshairInit()
+
+; Don't let the bubble magnify itself, the outlines or the crosshair
+hwndList := Buffer(A_PtrSize * 4)
+NumPut("Ptr", host.Hwnd, "Ptr", outSrc.gui.Hwnd, "Ptr", outPos.gui.Hwnd, "Ptr", chGui.Hwnd, hwndList)
+DllCall("Magnification\MagSetWindowFilterList", "Ptr", mag, "UInt", 0, "Int", 4, "Ptr", hwndList)
 
 Layout()
 if !BindKey(HOLD_KEY)
@@ -83,10 +92,14 @@ if !BindKey(HOLD_KEY)
 
 ; Tray menu
 A_TrayMenu.Add()
-A_TrayMenu.Add("Settings (F4)", (*) => ShowSettings())
-A_TrayMenu.Default := "Settings (F4)"
-A_IconTip := "BubbleZoom - F4 for settings"
+A_TrayMenu.Add("Crosshair settings (F3)", (*) => ShowCrosshairSettings())
+A_TrayMenu.Add("Zoom settings (F4)", (*) => ShowSettings())
+A_TrayMenu.Add("Show / hide crosshair (F2)", (*) => ToggleCrosshair())
+A_TrayMenu.Default := "Crosshair settings (F3)"
+A_IconTip := "CrosshairZoom - F3 crosshair, F4 zoom"
 
+F2:: ToggleCrosshair()
+F3:: ShowCrosshairSettings()
 F4:: ShowSettings()
 F9:: SetZoom(ZOOM + 0.25)
 F8:: SetZoom(ZOOM - 0.25)
@@ -150,6 +163,7 @@ ZoomOn(*) {
     showing := true
     Refresh()
     host.Show("NA")
+    RaiseCrosshair()
     SetTimer(Refresh, REFRESH)
 }
 
@@ -388,7 +402,7 @@ ShowSettings() {
         sg.Show()
         return
     }
-    sg := Gui("+AlwaysOnTop", "BubbleZoom Settings")
+    sg := Gui("+AlwaysOnTop", "CrosshairZoom - Zoom")
     sg.SetFont("s10", "Segoe UI")
     sg.MarginX := 18, sg.MarginY := 14
 
@@ -435,6 +449,8 @@ ShowSettings() {
     btnReset := sg.Add("Button", "x+10 w145 h32", "Reset defaults")
     btnPrev.OnEvent("Click", (*) => (ZoomOn(), SetTimer(ZoomOff, -3000)))
     btnReset.OnEvent("Click", ResetDefaults)
+    btnCh := sg.Add("Button", "xm y+8 w300 h32", "Crosshair settings...  (F3)")
+    btnCh.OnEvent("Click", (*) => ShowCrosshairSettings())
 
     sg.SetFont("s9 c808080")
     sg.Add("Text", "xm y+12 w300", "Changes apply instantly and are saved automatically.")
@@ -536,7 +552,7 @@ CaptureKey(*) {
         name := found
     KeyWait(name)                          ; don't trigger zoom right away
     if !BindKey(name) {
-        MsgBox("That key can't be used. Try another one.", "BubbleZoom", "Icon!")
+        MsgBox("That key can't be used. Try another one.", "CrosshairZoom", "Icon!")
         keyTxt.Text := HOLD_KEY
         return
     }
@@ -557,3 +573,5 @@ ResetDefaults(*) {
     BindKey(DEF_KEY)
     Apply()
 }
+
+#Include %A_ScriptDir%\Crosshair.ahk

@@ -1,0 +1,368 @@
+; ------------------------------------------------------------
+; Crosshair overlay module for CrosshairZoom.
+; Draws a crosshair (or your own image) on a click-through,
+; always-on-top window using GDI+. Nothing is injected into games.
+; 10 profiles, saved in the same .ini as the zoom settings.
+; ------------------------------------------------------------
+
+global CH := Map(), CH_PROFILE := 1, CH_ON := false
+global chGui := 0, cg := 0, chSyncing := false
+global chCtl := Map(), chLbl := Map(), chProf := []
+global chColorSw := 0, chOutSw := 0, chStyleDD := 0, chNameEd := 0, chImgTxt := 0
+global chOffX := 0, chOffY := 0, chShowCb := 0, chDotCb := 0
+
+global CH_STYLES      := ["cross", "t", "x", "circle", "square", "triangle", "dot", "image"]
+global CH_STYLE_NAMES := ["Cross", "T-shape", "X", "Circle", "Square", "Triangle", "Dot only", "Image (upload)"]
+global CH_PRESETS     := ["00FF00", "FF0000", "00FFFF", "FFFF00", "FF00FF", "FFFFFF", "0080FF", "FF8000"]
+
+ChDefaults(n) => Map(
+    "Name", "Profile " n, "Style", "cross",
+    "Color", "00FF00", "OutlineColor", "000000",
+    "Opacity", 100, "Length", 8, "Thick", 2, "Gap", 4, "Outline", 1,
+    "Dot", 0, "DotSize", 3, "Rotate", 0,
+    "Image", "", "Scale", 100, "OffX", 0, "OffY", 0)
+
+; ================= Setup =================
+
+CrosshairInit() {
+    global CH_PROFILE, CH_ON, chGui
+    DllCall("LoadLibrary", "Str", "gdiplus", "Ptr")
+    si := Buffer(24, 0), NumPut("UInt", 1, si)
+    DllCall("gdiplus\GdiplusStartup", "UPtr*", &tok := 0, "Ptr", si, "Ptr", 0)
+
+    CH_PROFILE := Integer(IniRead(INI, "CrosshairMain", "Profile", 1))
+    CH_ON      := IniRead(INI, "CrosshairMain", "Enabled", 0) = 1
+    LoadProfile(CH_PROFILE)
+
+    ; layered (per-pixel alpha) + click-through + always on top
+    chGui := Gui("-Caption +AlwaysOnTop +ToolWindow -DPIScale +E0x80020")
+    chGui.Show("Hide")
+    loop 10
+        Hotkey("^!" Mod(A_Index, 10), SwitchProfile.Bind(A_Index))   ; Ctrl+Alt+1..0
+    RenderCrosshair()
+}
+
+LoadProfile(n) {
+    global CH
+    CH := Map()
+    for k, v in ChDefaults(n) {
+        val := IniRead(INI, "Crosshair" n, k, v)
+        CH[k] := (IsNumber(v) && !InStr(k, "Color")) ? Number(val) : val
+    }
+}
+
+SaveProfile() {
+    for k, v in CH
+        IniWrite(v, INI, "Crosshair" CH_PROFILE, k)
+}
+
+SwitchProfile(n, *) {
+    global CH_PROFILE
+    CH_PROFILE := n
+    IniWrite(n, INI, "CrosshairMain", "Profile")
+    LoadProfile(n)
+    ChSync()
+    RenderCrosshair()
+    if !(cg && WinActive("ahk_id " cg.Hwnd)) {
+        ToolTip("Crosshair profile " n ": " CH["Name"])
+        SetTimer(() => ToolTip(), -1200)
+    }
+}
+
+ToggleCrosshair(*) {
+    global CH_ON
+    CH_ON := !CH_ON
+    IniWrite(CH_ON ? 1 : 0, INI, "CrosshairMain", "Enabled")
+    ChSync()
+    RenderCrosshair()
+}
+
+; Keep the crosshair above the zoom bubble
+RaiseCrosshair() {
+    if CH_ON
+        DllCall("SetWindowPos", "Ptr", chGui.Hwnd, "Ptr", -1, "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x13)
+}
+
+; ================= Drawing (GDI+) =================
+
+RenderCrosshair() {
+    if !CH_ON {
+        chGui.Hide()
+        return
+    }
+    s := CH, style := s["Style"]
+
+    ; load image (if any) to know how big the canvas must be
+    img := 0, iw := 0, ih := 0
+    if (style = "image" && s["Image"] != "" && FileExist(s["Image"])) {
+        DllCall("gdiplus\GdipLoadImageFromFile", "WStr", s["Image"], "Ptr*", &img)
+        if img {
+            DllCall("gdiplus\GdipGetImageWidth", "Ptr", img, "UInt*", &iw)
+            DllCall("gdiplus\GdipGetImageHeight", "Ptr", img, "UInt*", &ih)
+            iw := iw * s["Scale"] / 100, ih := ih * s["Scale"] / 100
+        }
+    }
+    reach := s["Gap"] + s["Length"] + s["Thick"] + s["Outline"] * 2 + s["DotSize"] + 4
+    W := Ceil(Max(reach * 1.5, Sqrt(iw * iw + ih * ih) / 2 + 2, 16)) * 2   ; 1.5 / diagonal = room for rotation
+
+    hdc := DllCall("CreateCompatibleDC", "Ptr", 0, "Ptr")
+    bi := Buffer(40, 0)
+    NumPut("UInt", 40, "Int", W, "Int", -W, "UShort", 1, "UShort", 32, bi)
+    hbm := DllCall("CreateDIBSection", "Ptr", hdc, "Ptr", bi, "UInt", 0, "Ptr*", &bits := 0, "Ptr", 0, "UInt", 0, "Ptr")
+    obm := DllCall("SelectObject", "Ptr", hdc, "Ptr", hbm, "Ptr")
+    DllCall("gdiplus\GdipCreateFromHDC", "Ptr", hdc, "Ptr*", &g := 0)
+
+    crisp := (s["Rotate"] = 0 && (style = "cross" || style = "t" || style = "square"))
+    DllCall("gdiplus\GdipSetSmoothingMode", "Ptr", g, "Int", crisp ? 3 : 4)      ; none / antialias
+    DllCall("gdiplus\GdipSetInterpolationMode", "Ptr", g, "Int", 7)              ; high quality
+    DllCall("gdiplus\GdipTranslateWorldTransform", "Ptr", g, "Float", W / 2, "Float", W / 2, "Int", 0)
+    DllCall("gdiplus\GdipRotateWorldTransform", "Ptr", g, "Float", s["Rotate"] + (style = "x" ? 45 : 0), "Int", 0)
+
+    a := Round(s["Opacity"] * 2.55) << 24
+    if (style = "image") {
+        if img
+            DllCall("gdiplus\GdipDrawImageRect", "Ptr", g, "Ptr", img, "Float", -iw / 2, "Float", -ih / 2, "Float", iw, "Float", ih)
+    } else {
+        if (s["Outline"] > 0)
+            DrawShape(g, a | Integer("0x" s["OutlineColor"]), s["Outline"])
+        DrawShape(g, a | Integer("0x" s["Color"]), 0)
+    }
+
+    ; push the bitmap to the screen, centered (+ offset)
+    pt := Buffer(8), NumPut("Int", Round(A_ScreenWidth / 2 + s["OffX"] - W / 2), "Int", Round(A_ScreenHeight / 2 + s["OffY"] - W / 2), pt)
+    sz := Buffer(8), NumPut("Int", W, "Int", W, sz)
+    src := Buffer(8, 0)
+    bl := Buffer(4), NumPut("UChar", 0, "UChar", 0, "UChar", 255, "UChar", 1, bl)   ; per-pixel alpha
+    chGui.Show("NA")
+    DllCall("UpdateLayeredWindow", "Ptr", chGui.Hwnd, "Ptr", 0, "Ptr", pt, "Ptr", sz, "Ptr", hdc, "Ptr", src, "UInt", 0, "Ptr", bl, "UInt", 2)
+
+    if img
+        DllCall("gdiplus\GdipDisposeImage", "Ptr", img)
+    DllCall("gdiplus\GdipDeleteGraphics", "Ptr", g)
+    DllCall("SelectObject", "Ptr", hdc, "Ptr", obm)
+    DllCall("DeleteObject", "Ptr", hbm)
+    DllCall("DeleteDC", "Ptr", hdc)
+}
+
+; Draw the crosshair shape in one color. grow > 0 = outline pass (drawn bigger, behind).
+DrawShape(g, argb, grow) {
+    s := CH, style := s["Style"], L := s["Length"], T := s["Thick"], G := s["Gap"], o := grow
+    R := G + L                                    ; radius for circle / square / triangle
+    DllCall("gdiplus\GdipCreateSolidFill", "UInt", argb, "Ptr*", &br := 0)
+    DllCall("gdiplus\GdipCreatePen1", "UInt", argb, "Float", T + 2 * o, "Int", 2, "Ptr*", &pen := 0)
+
+    switch style {
+        case "cross", "t", "x":
+            arms := [[-T / 2, G, T, L], [G, -T / 2, L, T], [-G - L, -T / 2, L, T]]   ; down, right, left
+            if (style != "t")
+                arms.Push([-T / 2, -G - L, T, L])                                    ; up
+            if (L > 0)
+                for r in arms
+                    DllCall("gdiplus\GdipFillRectangle", "Ptr", g, "Ptr", br
+                        , "Float", r[1] - o, "Float", r[2] - o, "Float", r[3] + 2 * o, "Float", r[4] + 2 * o)
+        case "circle":
+            DllCall("gdiplus\GdipDrawEllipse", "Ptr", g, "Ptr", pen, "Float", -R, "Float", -R, "Float", 2 * R, "Float", 2 * R)
+        case "square":
+            DllCall("gdiplus\GdipDrawRectangle", "Ptr", g, "Ptr", pen, "Float", -R, "Float", -R, "Float", 2 * R, "Float", 2 * R)
+        case "triangle":
+            p := Buffer(24)
+            loop 3 {
+                ang := -1.5707963 + (A_Index - 1) * 2.0943951
+                NumPut("Float", R * Cos(ang), "Float", R * Sin(ang), p, (A_Index - 1) * 8)
+            }
+            DllCall("gdiplus\GdipDrawPolygon", "Ptr", g, "Ptr", pen, "Ptr", p, "Int", 3)
+    }
+
+    if (s["Dot"] || style = "dot") {
+        r := s["DotSize"] / 2 + o
+        DllCall("gdiplus\GdipFillEllipse", "Ptr", g, "Ptr", br, "Float", -r, "Float", -r, "Float", 2 * r, "Float", 2 * r)
+    }
+    DllCall("gdiplus\GdipDeletePen", "Ptr", pen)
+    DllCall("gdiplus\GdipDeleteBrush", "Ptr", br)
+}
+
+; ================= Settings window =================
+
+ShowCrosshairSettings(*) {
+    global cg, chColorSw, chOutSw, chStyleDD, chNameEd, chImgTxt, chOffX, chOffY, chShowCb, chDotCb
+    if cg {
+        cg.Show()
+        return
+    }
+    cg := Gui("+AlwaysOnTop", "CrosshairZoom - Crosshair")
+    cg.SetFont("s10", "Segoe UI")
+    cg.MarginX := 18, cg.MarginY := 14
+
+    ; ---------- Left column ----------
+    chShowCb := cg.Add("Checkbox", "xm Section", "Show crosshair  (F2)")
+    chShowCb.OnEvent("Click", (*) => ToggleCrosshair())
+
+    ChHead("Profile  (Ctrl+Alt+1 ... 0)", "xs y+14")
+    loop 10 {
+        pos := (A_Index = 1) ? "xs Group" : (A_Index = 6) ? "xs y+4" : "x+4"
+        rb := cg.Add("Radio", pos " w54 h28 +0x1000", A_Index)       ; 0x1000 = push-button look
+        rb.OnEvent("Click", SwitchProfile.Bind(A_Index))
+        chProf.Push(rb)
+    }
+    cg.Add("Text", "xs y+10", "Name")
+    chNameEd := cg.Add("Edit", "x+8 w150", "")
+    chNameEd.OnEvent("Change", (c, *) => ChSet("Name", c.Value))
+    btnRst := cg.Add("Button", "x+6 w76 h26", "Reset")
+    btnRst.OnEvent("Click", ResetProfile)
+
+    ChHead("Shape", "xs y+14")
+    chStyleDD := cg.Add("DropDownList", "xs w290", CH_STYLE_NAMES)
+    chStyleDD.OnEvent("Change", (c, *) => ChSet("Style", CH_STYLES[c.Value]))
+    chDotCb := cg.Add("Checkbox", "xs y+8", "Center dot")
+    chDotCb.OnEvent("Click", (c, *) => ChSet("Dot", c.Value))
+
+    ChHead("Color", "xs y+14")
+    chColorSw := cg.Add("Text", "xs w44 h26 +Border", "")
+    btnC := cg.Add("Button", "x+8 w110 h26", "Pick color...")
+    btnC.OnEvent("Click", (*) => ChPick("Color"))
+    for i, hex in CH_PRESETS {
+        sw := cg.Add("Text", ((i = 1) ? "xs y+8" : "x+6") " w30 h22 +Border Background" hex, "")
+        sw.OnEvent("Click", ChSet.Bind("Color", hex))
+    }
+
+    ChHead("Outline color", "xs y+14")
+    chOutSw := cg.Add("Text", "xs w44 h26 +Border", "")
+    btnO := cg.Add("Button", "x+8 w110 h26", "Pick color...")
+    btnO.OnEvent("Click", (*) => ChPick("OutlineColor"))
+
+    ChHead("Custom image", "xs y+14")
+    btnImg := cg.Add("Button", "xs w140 h28", "Upload image...")
+    btnImg.OnEvent("Click", UploadImage)
+    chImgTxt := cg.Add("Text", "x+8 w142 h28 +0x200 c808080", "")              ; 0x200 = vertically centered
+    cg.SetFont("s9 c808080")
+    cg.Add("Text", "xs y+4 w290", "PNG with a transparent background works best.")
+    cg.SetFont("s10 cDefault")
+
+    ; ---------- Right column ----------
+    ChSlider("Length", "Length", 0, 100, "ys x+40 Section")
+    ChSlider("Thickness", "Thick", 1, 20)
+    ChSlider("Gap", "Gap", 0, 50)
+    ChSlider("Outline", "Outline", 0, 5)
+    ChSlider("Dot size", "DotSize", 1, 20)
+    ChSlider("Opacity %", "Opacity", 10, 100)
+    ChSlider("Rotation °", "Rotate", 0, 359)
+    ChSlider("Image scale %", "Scale", 10, 400)
+
+    ChHead("Position offset (from center)", "xs y+14")
+    cg.Add("Text", "xs w16", "X")
+    chOffX := cg.Add("Edit", "x+4 w80", 0)
+    cg.Add("UpDown", "Range-2000-2000 0x80", 0)
+    cg.Add("Text", "x+18 w16", "Y")
+    chOffY := cg.Add("Edit", "x+4 w80", 0)
+    cg.Add("UpDown", "Range-2000-2000 0x80", 0)
+    chOffX.OnEvent("Change", (c, *) => IsInteger(c.Value) ? ChSet("OffX", Integer(c.Value)) : 0)
+    chOffY.OnEvent("Change", (c, *) => IsInteger(c.Value) ? ChSet("OffY", Integer(c.Value)) : 0)
+    btnCen := cg.Add("Button", "xs y+8 w290 h30", "Center crosshair")
+    btnCen.OnEvent("Click", (*) => (ChSet("OffX", 0), ChSet("OffY", 0)))
+
+    cg.SetFont("s9 c808080")
+    cg.Add("Text", "xs y+12 w290", "Changes apply instantly and save to the selected profile.")
+
+    cg.OnEvent("Close", (*) => cg.Hide())
+    ChSync()
+    cg.Show("AutoSize")
+}
+
+ChHead(text, opts) {
+    cg.SetFont("s10 bold")
+    cg.Add("Text", opts, text)
+    cg.SetFont("s10 norm")
+}
+
+ChSlider(label, key, mn, mx, pos := "xs y+8") {
+    cg.Add("Text", pos " w200", label)
+    chLbl[key] := cg.Add("Text", "x+0 w90 Right", "")
+    sl := cg.Add("Slider", "xs w290 NoTicks Range" mn "-" mx, CH[key])
+    sl.OnEvent("Change", (c, *) => ChSet(key, c.Value))
+    chCtl[key] := sl
+}
+
+ChSet(key, val, *) {
+    if chSyncing
+        return
+    CH[key] := val
+    SaveProfile()
+    ChSync(key)
+    RenderCrosshair()
+}
+
+ChPick(key) {
+    hex := PickColor(CH[key])
+    if (hex != "")
+        ChSet(key, hex)
+}
+
+; Windows color picker dialog. Returns "RRGGBB" or "" if cancelled.
+PickColor(hex) {
+    static cust := Buffer(64, 0)
+    cc := Buffer(72, 0)                                ; CHOOSECOLOR (64-bit)
+    rgb := Integer("0x" hex)
+    NumPut("UInt", 72, cc, 0)
+    NumPut("Ptr", cg.Hwnd, cc, 8)
+    NumPut("UInt", ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF), cc, 24)
+    NumPut("Ptr", cust.Ptr, cc, 32)
+    NumPut("UInt", 3, cc, 40)                          ; CC_RGBINIT | CC_FULLOPEN
+    if !DllCall("comdlg32\ChooseColorW", "Ptr", cc)
+        return ""
+    bgr := NumGet(cc, 24, "UInt")
+    return Format("{:02X}{:02X}{:02X}", bgr & 0xFF, (bgr >> 8) & 0xFF, (bgr >> 16) & 0xFF)
+}
+
+UploadImage(*) {
+    f := FileSelect(1, , "Choose a crosshair image", "Images (*.png; *.jpg; *.jpeg; *.gif; *.bmp; *.ico)")
+    if (f = "")
+        return
+    DirCreate(A_ScriptDir "\crosshairs")
+    SplitPath(f, &name)
+    dest := A_ScriptDir "\crosshairs\" name
+    if (f != dest)
+        FileCopy(f, dest, 1)
+    CH["Image"] := dest
+    ChSet("Style", "image")
+}
+
+ResetProfile(*) {
+    IniDelete(INI, "Crosshair" CH_PROFILE)
+    LoadProfile(CH_PROFILE)
+    SaveProfile()
+    ChSync()
+    RenderCrosshair()
+}
+
+; Update the crosshair window's controls to match the current profile
+ChSync(changed := "") {
+    global chSyncing
+    if !cg
+        return
+    chSyncing := true
+    chShowCb.Value := CH_ON
+    for i, rb in chProf
+        rb.Value := (i = CH_PROFILE)
+    if (changed != "Name")
+        chNameEd.Value := CH["Name"]
+    for i, st in CH_STYLES
+        if (st = CH["Style"])
+            chStyleDD.Choose(i)
+    chDotCb.Value := CH["Dot"]
+    chColorSw.Opt("+Background" CH["Color"]), chColorSw.Redraw()
+    chOutSw.Opt("+Background" CH["OutlineColor"]), chOutSw.Redraw()
+    for key, sl in chCtl {
+        if (sl.Value != CH[key])
+            sl.Value := CH[key]
+        chLbl[key].Text := CH[key]
+    }
+    if (CH["Image"] != "")
+        SplitPath(CH["Image"], &nm), chImgTxt.Text := nm
+    else
+        chImgTxt.Text := "(none)"
+    if (changed != "OffX")
+        chOffX.Value := CH["OffX"]
+    if (changed != "OffY")
+        chOffY.Value := CH["OffY"]
+    chSyncing := false
+}
