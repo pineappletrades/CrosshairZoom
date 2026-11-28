@@ -24,7 +24,7 @@ Both are separate windows drawn on top of your screen with the Windows Magnifica
 
 | Key | Action |
 |---|---|
-| F2 | Show / hide crosshair |
+| F2 (changeable) | Crosshair key: toggle, hold to show, or hold to hide |
 | F3 | Crosshair settings |
 | Ctrl+Alt+1 … 0 | Switch crosshair profile 1–10 |
 | F4 | Zoom settings |
@@ -41,6 +41,8 @@ You can also open everything from the tray icon.
 
 ![Crosshair settings window](screenshots/crosshair_settings.png)
 
+- **Crosshair enabled**: the master on/off switch.
+- **Crosshair key**: click **Change key...**, then press any key or mouse button (F2 by default). Choose **Toggle** (press for on/off), **Hold to show** (visible only while held), or **Hold to hide** (hidden while held, e.g. when you scope in).
 - **Profiles 1–10**: each one has a name and saves its own settings. **Reset** sets the selected profile back to defaults.
 - **Shape**: Cross, T-shape, X, Circle, Square, Triangle, Dot only, or Image.
 - **Center dot**: works with any shape.
@@ -69,7 +71,8 @@ All settings are saved to `CrosshairZoom.ini` and restored the next time you lau
 ## Notes
 
 - The zoom is pixel zoom, not a real FOV change, so the image gets softer at high zoom.
-- Don't set your zoom key to F2–F10, because those keys are already used by the app.
+- Use different keys for zoom and crosshair, and avoid F3–F10 because the app already uses them.
+- Zoom and crosshair run at the same time. Each settings window has a button that opens the other one.
 - Check the rules of any online game before using overlays in it. Some games treat crosshair or zoom overlays as an unfair advantage, even when nothing is injected.
 - `CenterZoom.ahk` is a separate, simpler script that zooms the whole screen around the center.
 

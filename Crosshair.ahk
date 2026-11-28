@@ -6,6 +6,9 @@
 ; ------------------------------------------------------------
 
 global CH := Map(), CH_PROFILE := 1, CH_ON := false
+global CH_KEY := "F2", CH_KEYMODE := "toggle", chBound := "", chHeld := false
+global chKeyTxt := 0, chKeyBtn := 0, chModeRb := []
+global CH_MODES := ["toggle", "hold", "holdhide"]
 global chGui := 0, cg := 0, chSyncing := false
 global chCtl := Map(), chLbl := Map(), chProf := []
 global chColorSw := 0, chOutSw := 0, chStyleDD := 0, chNameEd := 0, chImgTxt := 0
@@ -32,11 +35,14 @@ CrosshairInit() {
 
     CH_PROFILE := Integer(IniRead(INI, "CrosshairMain", "Profile", 1))
     CH_ON      := IniRead(INI, "CrosshairMain", "Enabled", 0) = 1
+    CH_KEYMODE := IniRead(INI, "CrosshairMain", "KeyMode", "toggle")
     LoadProfile(CH_PROFILE)
 
     ; layered (per-pixel alpha) + click-through + always on top
     chGui := Gui("-Caption +AlwaysOnTop +ToolWindow -DPIScale +E0x80020")
     chGui.Show("Hide")
+    if !ChBindKey(IniRead(INI, "CrosshairMain", "Key", "F2"))
+        ChBindKey("F2")
     loop 10
         Hotkey("^!" Mod(A_Index, 10), SwitchProfile.Bind(A_Index))   ; Ctrl+Alt+1..0
     RenderCrosshair()
@@ -69,6 +75,90 @@ SwitchProfile(n, *) {
     }
 }
 
+; ----- Crosshair key: toggle / hold to show / hold to hide -----
+ChBindKey(key) {
+    global CH_KEY, chBound
+    if chBound {
+        try Hotkey("~*" chBound, "Off")
+        try Hotkey("~*" chBound " Up", "Off")
+    }
+    try {
+        Hotkey("~*" key, ChKeyDown, "On")
+        Hotkey("~*" key " Up", ChKeyUp, "On")
+    } catch {
+        if chBound {
+            Hotkey("~*" chBound, ChKeyDown, "On")
+            Hotkey("~*" chBound " Up", ChKeyUp, "On")
+        }
+        return false
+    }
+    CH_KEY := key, chBound := key
+    IniWrite(key, INI, "CrosshairMain", "Key")
+    return true
+}
+
+ChKeyDown(*) {
+    global chHeld
+    if chHeld                      ; ignore key auto-repeat
+        return
+    chHeld := true
+    if (CH_KEYMODE = "toggle")
+        ToggleCrosshair()
+    else
+        ChApplyVisibility()
+}
+
+ChKeyUp(*) {
+    global chHeld
+    chHeld := false
+    if (CH_KEYMODE != "toggle")
+        ChApplyVisibility()
+}
+
+SetChKeyMode(m, *) {
+    global CH_KEYMODE
+    CH_KEYMODE := m
+    IniWrite(m, INI, "CrosshairMain", "KeyMode")
+    ChApplyVisibility()
+    ChSync()
+}
+
+; Enabled = master switch. The key mode decides when it's actually on screen.
+ChVisible() {
+    if !CH_ON
+        return false
+    if (CH_KEYMODE = "hold")
+        return chHeld
+    if (CH_KEYMODE = "holdhide")
+        return !chHeld
+    return true
+}
+
+ChApplyVisibility() {
+    if ChVisible() {
+        chGui.Show("NA")
+        RaiseCrosshair()
+    } else
+        chGui.Hide()
+}
+
+ChangeChKey(*) {
+    chKeyBtn.Enabled := false
+    chKeyTxt.Text := "Press any key..."
+    name := CaptureAnyKey()
+    chKeyBtn.Enabled := true
+    if (name = "") {
+        chKeyTxt.Text := CH_KEY
+        return
+    }
+    if (name = HOLD_KEY) {
+        MsgBox(name " is already the zoom key. Pick a different key.", "CrosshairZoom", "Icon!")
+    } else if !ChBindKey(name) {
+        MsgBox("That key can't be used. Try another one.", "CrosshairZoom", "Icon!")
+    }
+    ChSync()
+}
+
 ToggleCrosshair(*) {
     global CH_ON
     CH_ON := !CH_ON
@@ -79,7 +169,7 @@ ToggleCrosshair(*) {
 
 ; Keep the crosshair above the zoom bubble
 RaiseCrosshair() {
-    if CH_ON
+    if ChVisible()
         DllCall("SetWindowPos", "Ptr", chGui.Hwnd, "Ptr", -1, "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x13)
 }
 
@@ -133,7 +223,6 @@ RenderCrosshair() {
     sz := Buffer(8), NumPut("Int", W, "Int", W, sz)
     src := Buffer(8, 0)
     bl := Buffer(4), NumPut("UChar", 0, "UChar", 0, "UChar", 255, "UChar", 1, bl)   ; per-pixel alpha
-    chGui.Show("NA")
     DllCall("UpdateLayeredWindow", "Ptr", chGui.Hwnd, "Ptr", 0, "Ptr", pt, "Ptr", sz, "Ptr", hdc, "Ptr", src, "UInt", 0, "Ptr", bl, "UInt", 2)
 
     if img
@@ -142,6 +231,7 @@ RenderCrosshair() {
     DllCall("SelectObject", "Ptr", hdc, "Ptr", obm)
     DllCall("DeleteObject", "Ptr", hbm)
     DllCall("DeleteDC", "Ptr", hdc)
+    ChApplyVisibility()
 }
 
 ; Draw the crosshair shape in one color. grow > 0 = outline pass (drawn bigger, behind).
@@ -184,7 +274,7 @@ DrawShape(g, argb, grow) {
 ; ================= Settings window =================
 
 ShowCrosshairSettings(*) {
-    global cg, chColorSw, chOutSw, chStyleDD, chNameEd, chImgTxt, chOffX, chOffY, chShowCb, chDotCb
+    global cg, chModeRb, chColorSw, chOutSw, chStyleDD, chNameEd, chImgTxt, chOffX, chOffY, chShowCb, chDotCb
     if cg {
         cg.Show()
         return
@@ -194,8 +284,19 @@ ShowCrosshairSettings(*) {
     cg.MarginX := 18, cg.MarginY := 14
 
     ; ---------- Left column ----------
-    chShowCb := cg.Add("Checkbox", "xm Section", "Show crosshair  (F2)")
+    chShowCb := cg.Add("Checkbox", "xm Section", "Crosshair enabled")
     chShowCb.OnEvent("Click", (*) => ToggleCrosshair())
+
+    ChHead("Crosshair key", "xs y+12")
+    chKeyTxt := cg.Add("Edit", "xs w140 ReadOnly Center", CH_KEY)
+    chKeyBtn := cg.Add("Button", "x+10 w140 h26", "Change key...")
+    chKeyBtn.OnEvent("Click", ChangeChKey)
+    chModeRb := []
+    chModeRb.Push(cg.Add("Radio", "xs y+8 Group", "Toggle"))
+    chModeRb.Push(cg.Add("Radio", "x+14", "Hold to show"))
+    chModeRb.Push(cg.Add("Radio", "x+14", "Hold to hide"))
+    for i, rb in chModeRb
+        rb.OnEvent("Click", SetChKeyMode.Bind(CH_MODES[i]))
 
     ChHead("Profile  (Ctrl+Alt+1 ... 0)", "xs y+14")
     loop 10 {
@@ -259,6 +360,9 @@ ShowCrosshairSettings(*) {
     chOffY.OnEvent("Change", (c, *) => IsInteger(c.Value) ? ChSet("OffY", Integer(c.Value)) : 0)
     btnCen := cg.Add("Button", "xs y+8 w290 h30", "Center crosshair")
     btnCen.OnEvent("Click", (*) => (ChSet("OffX", 0), ChSet("OffY", 0)))
+
+    btnZoom := cg.Add("Button", "xs y+8 w290 h30", "Zoom settings...  (F4)")
+    btnZoom.OnEvent("Click", (*) => ShowSettings())
 
     cg.SetFont("s9 c808080")
     cg.Add("Text", "xs y+12 w290", "Changes apply instantly and save to the selected profile.")
@@ -341,6 +445,9 @@ ChSync(changed := "") {
         return
     chSyncing := true
     chShowCb.Value := CH_ON
+    chKeyTxt.Text := CH_KEY
+    for i, rb in chModeRb
+        rb.Value := (CH_MODES[i] = CH_KEYMODE)
     for i, rb in chProf
         rb.Value := (i = CH_PROFILE)
     if (changed != "Name")

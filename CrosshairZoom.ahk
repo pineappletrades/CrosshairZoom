@@ -6,7 +6,7 @@
 ; Uses the Windows Magnification API and GDI+ overlays.
 ; Nothing is injected into any game.
 ;
-; F2:      Show / hide crosshair
+; F2:      Crosshair key (default; change it in F3). Toggle, hold, or hold-to-hide
 ; F3:      Crosshair settings (shapes, colors, images, 10 profiles)
 ; Ctrl+Alt+1 ... 0:  Switch crosshair profile
 ;
@@ -94,11 +94,10 @@ if !BindKey(HOLD_KEY)
 A_TrayMenu.Add()
 A_TrayMenu.Add("Crosshair settings (F3)", (*) => ShowCrosshairSettings())
 A_TrayMenu.Add("Zoom settings (F4)", (*) => ShowSettings())
-A_TrayMenu.Add("Show / hide crosshair (F2)", (*) => ToggleCrosshair())
+A_TrayMenu.Add("Crosshair on / off", (*) => ToggleCrosshair())
 A_TrayMenu.Default := "Crosshair settings (F3)"
 A_IconTip := "CrosshairZoom - F3 crosshair, F4 zoom"
 
-F2:: ToggleCrosshair()
 F3:: ShowCrosshairSettings()
 F4:: ShowSettings()
 F9:: SetZoom(ZOOM + 0.25)
@@ -523,10 +522,8 @@ PickPosition(which) {
     ZoomOn(), SetTimer(ZoomOff, -2000)
 }
 
-; Wait for the next key or mouse button press and use it as the zoom key
-CaptureKey(*) {
-    keyBtn.Enabled := false
-    keyTxt.Text := "Press any key..."
+; Wait for the next key or mouse button press. Returns its name, or "" if cancelled.
+CaptureAnyKey() {
     KeyWait("LButton")                     ; let go of the click on the button
     Sleep(150)
     found := ""
@@ -542,15 +539,29 @@ CaptureKey(*) {
         }
         Sleep(10)
     }
-    keyBtn.Enabled := true
-    if (found = "" || found = "ESC") {
-        keyTxt.Text := HOLD_KEY            ; timed out or cancelled
-        return
-    }
+    if (found = "" || found = "ESC")
+        return ""
     name := GetKeyName(found)
     if (name = "")
         name := found
-    KeyWait(name)                          ; don't trigger zoom right away
+    KeyWait(name)                          ; don't trigger it right away
+    return name
+}
+
+CaptureKey(*) {
+    keyBtn.Enabled := false
+    keyTxt.Text := "Press any key..."
+    name := CaptureAnyKey()
+    keyBtn.Enabled := true
+    if (name = "") {
+        keyTxt.Text := HOLD_KEY
+        return
+    }
+    if (name = CH_KEY) {
+        MsgBox(name " is already the crosshair key. Pick a different key.", "CrosshairZoom", "Icon!")
+        keyTxt.Text := HOLD_KEY
+        return
+    }
     if !BindKey(name) {
         MsgBox("That key can't be used. Try another one.", "CrosshairZoom", "Icon!")
         keyTxt.Text := HOLD_KEY
