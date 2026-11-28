@@ -4,9 +4,9 @@ Hold or toggle any key to show a circle or box zoom bubble, placed anywhere on y
 It uses the built-in Windows Magnification API (the same one Windows Magnifier uses),
 so nothing is injected into any game or app.
 
-![Preview](screenshots/preview.png)
+![All shapes](screenshots/all_shapes.png)
 
-![Settings window](screenshots/settings_in_game.png)
+![Settings window](screenshots/settings_window.png)
 
 ## Scripts
 
