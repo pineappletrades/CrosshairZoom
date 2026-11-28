@@ -10,7 +10,7 @@
 ; F4:      Open settings window (also: tray icon -> Settings)
 ; F9/F8:   Zoom in / out
 ; F7/F6:   Bubble bigger / smaller
-; F5:      Switch shape (circle <-> box)
+; F5:      Switch shape (circle -> box -> hexagon)
 ; F10:     Quit
 ; Tip: run your game in Borderless Windowed.
 ; ------------------------------------------------------------
@@ -38,7 +38,7 @@ global MODE     := IniRead(INI, "Bubble", "Mode", DEF_MODE)
 
 global showing := false, syncing := false, boundKey := "", keyDown := false
 global sg := 0, zoomSl := 0, zoomTxt := 0, sizeSl := 0, sizeTxt := 0
-global rCircle := 0, rBox := 0, keyTxt := 0, keyBtn := 0
+global rCircle := 0, rBox := 0, rHex := 0, keyTxt := 0, keyBtn := 0
 global xEdit := 0, yEdit := 0, sxEdit := 0, syEdit := 0, rHold := 0, rToggle := 0
 
 DllCall("LoadLibrary", "Str", "Magnification.dll", "Ptr")
@@ -86,7 +86,7 @@ F9:: SetZoom(ZOOM + 0.25)
 F8:: SetZoom(ZOOM - 0.25)
 F7:: SetSize(SIZE + 50)
 F6:: SetSize(SIZE - 50)
-F5:: SetShape(SHAPE = "circle" ? "box" : "circle")
+F5:: SetShape(SHAPE = "circle" ? "box" : SHAPE = "box" ? "hexagon" : "circle")
 F10:: ExitApp()
 
 ; Scroll wheel changes zoom ONLY while the bubble is showing
@@ -162,7 +162,11 @@ Layout() {
 
     if (SHAPE = "circle")
         WinSetRegion("0-0 W" SIZE " H" SIZE " E", "ahk_id " host.Hwnd)
-    else
+    else if (SHAPE = "hexagon") {
+        ; flat-top hexagon: 6 corner points around the bubble square
+        q := Round(SIZE / 4), h := Round(SIZE / 2), f := SIZE
+        WinSetRegion(q "-0 " (f - q) "-0 " f "-" h " " (f - q) "-" f " " q "-" f " 0-" h, "ahk_id " host.Hwnd)
+    } else
         WinSetRegion(, "ahk_id " host.Hwnd)
 
     m := Buffer(36, 0)                   ; 3x3 scale matrix
@@ -259,6 +263,7 @@ SyncGui() {
     sizeTxt.Text := SIZE " px"
     rCircle.Value := (SHAPE = "circle")
     rBox.Value    := (SHAPE = "box")
+    rHex.Value    := (SHAPE = "hexagon")
     if (xEdit.Value != String(POSX))
         xEdit.Value := POSX
     if (yEdit.Value != String(POSY))
@@ -274,7 +279,7 @@ SyncGui() {
 }
 
 ShowSettings() {
-    global sg, zoomSl, zoomTxt, sizeSl, sizeTxt, rCircle, rBox, keyTxt, keyBtn
+    global sg, zoomSl, zoomTxt, sizeSl, sizeTxt, rCircle, rBox, rHex, keyTxt, keyBtn
     global xEdit, yEdit, sxEdit, syEdit, rHold, rToggle
     if sg {
         sg.Show()
@@ -300,6 +305,8 @@ ShowSettings() {
     Heading("Shape", "xm y+10")
     rCircle := sg.Add("Radio", "xm Group", "Circle")
     rBox    := sg.Add("Radio", "x+30", "Box")
+    rHex    := sg.Add("Radio", "x+30", "Hexagon")
+    rHex.OnEvent("Click", (*) => SetShape("hexagon"))
     rCircle.OnEvent("Click", (*) => SetShape("circle"))
     rBox.OnEvent("Click", (*) => SetShape("box"))
 
