@@ -7,7 +7,9 @@ A crosshair overlay and a zoom bubble for Windows, in one app.
 
 Both are separate windows drawn on top of your screen with the Windows Magnification API and GDI+. Nothing is injected into any game.
 
-![Crosshair settings](screenshots/crosshair_in_game.png)
+One window with a tab panel at the top lets you switch between **Crosshair** and **Zoom**.
+
+![Crosshair tab](screenshots/crosshair_in_game.png)
 
 ![Crosshair styles](screenshots/crosshair_styles.png)
 
@@ -25,9 +27,9 @@ Both are separate windows drawn on top of your screen with the Windows Magnifica
 | Key | Action |
 |---|---|
 | F2 (changeable) | Crosshair key: toggle, hold to show, or hold to hide |
-| F3 | Crosshair settings |
+| F3 | Open the app on the Crosshair tab |
 | Ctrl+Alt+1 … 0 | Switch crosshair profile 1–10 |
-| F4 | Zoom settings |
+| F4 | Open the app on the Zoom tab |
 | Zoom key (default mouse side button) | Show zoom bubble (hold or toggle) |
 | Scroll wheel (while bubble shows) | Zoom in / out |
 | F9 / F8 | Zoom in / out |
@@ -35,11 +37,11 @@ Both are separate windows drawn on top of your screen with the Windows Magnifica
 | F5 | Cycle bubble shape |
 | F10 | Quit |
 
-You can also open everything from the tray icon.
+You can also open the app from the tray icon.
 
-## Crosshair settings (F3)
+## Crosshair tab (F3)
 
-![Crosshair settings window](screenshots/crosshair_settings.png)
+![Crosshair tab](screenshots/app_crosshair_tab.png)
 
 - **Crosshair enabled**: the master on/off switch.
 - **Crosshair key**: click **Change key...**, then press any key or mouse button (F2 by default). Choose **Toggle** (press for on/off), **Hold to show** (visible only while held), or **Hold to hide** (hidden while held, e.g. when you scope in).
@@ -51,9 +53,9 @@ You can also open everything from the tray icon.
 - **Custom image**: upload a PNG, JPG, GIF, BMP or ICO. It's copied into a `crosshairs` folder next to the script. A PNG with a transparent background works best.
 - **Position offset**: X / Y from the screen center, and a **Center crosshair** button.
 
-## Zoom settings (F4)
+## Zoom tab (F4)
 
-![Zoom settings window](screenshots/zoom_settings.png)
+![Zoom tab](screenshots/app_zoom_tab.png)
 
 ![Outlines](screenshots/settings_outlines.png)
 
@@ -61,7 +63,7 @@ You can also open everything from the tray icon.
 - **Shape**: circle, box, rectangle, hexagon, star, Star of David, or heart.
 - **Bubble appears at** X / Y: where the bubble shows on screen.
 - **Zooms in from** X / Y: the spot it magnifies. The default is the screen center.
-- **Outlines**: while the window is open, a **blue outline** shows where the bubble will appear and a **red outline** shows the area it zooms in from.
+- **Outlines**: while the Zoom tab is open, a **blue outline** shows where the bubble will appear and a **red outline** shows the area it zooms in from.
 - **Position buttons**: each position has **Pick on screen** and **Center**, and **Center both** resets both.
 - **Zoom key**: click **Change key...**, then press any keyboard key or mouse button. Esc cancels.
 - **Mode**: hold to zoom, or toggle on / off.
@@ -72,7 +74,7 @@ All settings are saved to `CrosshairZoom.ini` and restored the next time you lau
 
 - The zoom is pixel zoom, not a real FOV change, so the image gets softer at high zoom.
 - Use different keys for zoom and crosshair, and avoid F3–F10 because the app already uses them.
-- Zoom and crosshair run at the same time. Each settings window has a button that opens the other one.
+- Zoom and crosshair run at the same time. Use the tabs at the top of the window to switch between their settings.
 - Check the rules of any online game before using overlays in it. Some games treat crosshair or zoom overlays as an unfair advantage, even when nothing is injected.
 - `CenterZoom.ahk` is a separate, simpler script that zooms the whole screen around the center.
 

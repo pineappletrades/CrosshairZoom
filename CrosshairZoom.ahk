@@ -7,12 +7,12 @@
 ; Nothing is injected into any game.
 ;
 ; F2:      Crosshair key (default; change it in F3). Toggle, hold, or hold-to-hide
-; F3:      Crosshair settings (shapes, colors, images, 10 profiles)
+; F3:      Open the app on the Crosshair tab (shapes, colors, images, 10 profiles)
 ; Ctrl+Alt+1 ... 0:  Switch crosshair profile
 ;
 ; Hold or toggle: your zoom key (default: mouse side button) -> show bubble
 ; Scroll:  Zoom in / out (while holding)
-; F4:      Zoom settings (also: tray icon)
+; F4:      Open the app on the Zoom tab (also: tray icon)
 ; F9/F8:   Zoom in / out
 ; F7/F6:   Bubble bigger / smaller
 ; F5:      Cycle shape (circle, box, rectangle, hexagon, star, Star of David, heart)
@@ -45,6 +45,7 @@ global SRCX     := Integer(IniRead(INI, "Bubble", "SrcX", SW // 2))   ; where it
 global SRCY     := Integer(IniRead(INI, "Bubble", "SrcY", SH // 2))   ; where it zooms in from (center Y)
 global MODE     := IniRead(INI, "Bubble", "Mode", DEF_MODE)
 
+global appTab := 0
 global showing := false, syncing := false, boundKey := "", keyDown := false
 global sg := 0, zoomSl := 0, zoomTxt := 0, sizeSl := 0, sizeTxt := 0
 global shapeDD := 0, keyTxt := 0, keyBtn := 0
@@ -92,10 +93,10 @@ if !BindKey(HOLD_KEY)
 
 ; Tray menu
 A_TrayMenu.Add()
-A_TrayMenu.Add("Crosshair settings (F3)", (*) => ShowCrosshairSettings())
-A_TrayMenu.Add("Zoom settings (F4)", (*) => ShowSettings())
+A_TrayMenu.Add("Crosshair tab (F3)", (*) => ShowCrosshairSettings())
+A_TrayMenu.Add("Zoom tab (F4)", (*) => ShowSettings())
 A_TrayMenu.Add("Crosshair on / off", (*) => ToggleCrosshair())
-A_TrayMenu.Default := "Crosshair settings (F3)"
+A_TrayMenu.Default := "Crosshair tab (F3)"
 A_IconTip := "CrosshairZoom - F3 crosshair, F4 zoom"
 
 F3:: ShowCrosshairSettings()
@@ -393,70 +394,94 @@ SyncGui() {
     syncing := false
 }
 
-ShowSettings() {
-    global sg, zoomSl, zoomTxt, sizeSl, sizeTxt, shapeDD, keyTxt, keyBtn
-    global xEdit, yEdit, sxEdit, syEdit, rHold, rToggle
-    ShowOutlines()
-    if sg {
-        sg.Show()
-        return
+; ================= App window: tab panel at the top (Crosshair | Zoom) =================
+
+OpenApp(tabIndex := 1) {
+    global sg, cg, appTab
+    if !sg {
+        sg := Gui("+AlwaysOnTop", "CrosshairZoom")
+        cg := sg                                   ; both tabs live in this one window
+        sg.SetFont("s10", "Segoe UI")
+        sg.MarginX := 14, sg.MarginY := 12
+        appTab := sg.Add("Tab3", "xm ym", ["   Crosshair   ", "   Zoom   "])
+        appTab.UseTab(1)
+        BuildCrosshairTab()
+        appTab.UseTab(2)
+        BuildZoomTab()
+        appTab.UseTab()
+        appTab.OnEvent("Change", (*) => TabChanged())
+        sg.OnEvent("Close", (*) => (HideOutlines(), sg.Hide()))
+        SyncGui()
+        ChSync()
     }
-    sg := Gui("+AlwaysOnTop", "CrosshairZoom - Zoom")
-    sg.SetFont("s10", "Segoe UI")
-    sg.MarginX := 18, sg.MarginY := 14
+    appTab.Choose(tabIndex)
+    TabChanged()
+    sg.Show("AutoSize")
+}
+
+; Red / blue zoom outlines only show while the Zoom tab is open
+TabChanged() {
+    if (appTab.Value = 2)
+        ShowOutlines()
+    else
+        HideOutlines()
+}
+
+ShowSettings(*) => OpenApp(2)
+ShowCrosshairSettings(*) => OpenApp(1)
+
+BuildZoomTab() {
+    global zoomSl, zoomTxt, sizeSl, sizeTxt, shapeDD, keyTxt, keyBtn
+    global xEdit, yEdit, sxEdit, syEdit, rHold, rToggle
 
     ; --- Zoom ---
-    Heading("Zoom level", "xm w200")
+    Heading("Zoom level", "Section w200")
     zoomTxt := sg.Add("Text", "x+0 w100 Right", "")
-    zoomSl  := sg.Add("Slider", "xm w300 Range125-600 Line25 Page25 NoTicks", Round(ZOOM * 100))
+    zoomSl  := sg.Add("Slider", "xs w300 Range125-600 Line25 Page25 NoTicks", Round(ZOOM * 100))
     zoomSl.OnEvent("Change", (c, *) => syncing ? 0 : SetZoom(c.Value / 100))
 
     ; --- Size ---
-    Heading("Bubble size", "xm y+10 w200")
+    Heading("Bubble size", "xs y+10 w200")
     sizeTxt := sg.Add("Text", "x+0 w100 Right", "")
-    sizeSl  := sg.Add("Slider", "xm w300 Range100-1000 Line10 Page50 NoTicks", SIZE)
+    sizeSl  := sg.Add("Slider", "xs w300 Range100-1000 Line10 Page50 NoTicks", SIZE)
     sizeSl.OnEvent("Change", (c, *) => syncing ? 0 : SetSize(c.Value))
 
     ; --- Shape ---
-    Heading("Shape", "xm y+10")
-    shapeDD := sg.Add("DropDownList", "xm w300", SHAPE_NAMES)
+    Heading("Shape", "xs y+10")
+    shapeDD := sg.Add("DropDownList", "xs w300", SHAPE_NAMES)
     shapeDD.Choose(ShapeIndex(SHAPE))
     shapeDD.OnEvent("Change", (c, *) => syncing ? 0 : SetShape(SHAPES[c.Value]))
 
     ; --- Where the bubble appears ---
-    Heading("Bubble appears at (X / Y)", "xm y+16")
+    Heading("Bubble appears at (X / Y)", "xs y+16")
     PosRow(&xEdit, &yEdit, POSX, POSY, "pos")
 
     ; --- Where it zooms in from ---
-    Heading("Zooms in from (X / Y)", "xm y+16")
+    Heading("Zooms in from (X / Y)", "xs y+16")
     PosRow(&sxEdit, &syEdit, SRCX, SRCY, "src")
-    bBoth := sg.Add("Button", "xm y+8 w300 h30", "Center both")
+    bBoth := sg.Add("Button", "xs y+8 w300 h30", "Center both")
     bBoth.OnEvent("Click", CenterBoth)
 
     ; --- Hotkey ---
-    Heading("Zoom key", "xm y+16")
-    keyTxt := sg.Add("Edit", "xm w145 ReadOnly Center", HOLD_KEY)
+    Heading("Zoom key", "xs y+16")
+    keyTxt := sg.Add("Edit", "xs w145 ReadOnly Center", HOLD_KEY)
     keyBtn := sg.Add("Button", "x+10 w145 h26", "Change key...")
     keyBtn.OnEvent("Click", CaptureKey)
-    rHold   := sg.Add("Radio", "xm y+8 Group", "Hold to zoom")
+    rHold   := sg.Add("Radio", "xs y+8 Group", "Hold to zoom")
     rToggle := sg.Add("Radio", "x+30", "Toggle on / off")
     rHold.OnEvent("Click", (*) => SetMode("hold"))
     rToggle.OnEvent("Click", (*) => SetMode("toggle"))
 
     ; --- Bottom ---
-    btnPrev  := sg.Add("Button", "xm y+18 w145 h32", "Preview (3 sec)")
+    btnPrev  := sg.Add("Button", "xs y+18 w145 h32", "Preview (3 sec)")
     btnReset := sg.Add("Button", "x+10 w145 h32", "Reset defaults")
     btnPrev.OnEvent("Click", (*) => (ZoomOn(), SetTimer(ZoomOff, -3000)))
     btnReset.OnEvent("Click", ResetDefaults)
-    btnCh := sg.Add("Button", "xm y+8 w300 h32", "Crosshair settings...  (F3)")
-    btnCh.OnEvent("Click", (*) => ShowCrosshairSettings())
 
     sg.SetFont("s9 c808080")
-    sg.Add("Text", "xm y+12 w300", "Changes apply instantly and are saved automatically.")
+    sg.Add("Text", "xs y+12 w300", "Changes apply instantly and are saved automatically.")
 
-    sg.OnEvent("Close", (*) => (HideOutlines(), sg.Hide()))
-    SyncGui()
-    sg.Show("AutoSize")
+    sg.SetFont("s10 cDefault")
 }
 
 Heading(text, opts) {
@@ -467,7 +492,7 @@ Heading(text, opts) {
 
 ; One row of X / Y boxes plus "Pick on screen" and "Center" buttons
 PosRow(&ex, &ey, x, y, which) {
-    sg.Add("Text", "xm w16", "X")
+    sg.Add("Text", "xs w16", "X")
     ex := sg.Add("Edit", "x+4 w80 Number", x)
     sg.Add("UpDown", "Range0-" SW " 0x80", x)          ; 0x80 = no thousands separator
     sg.Add("Text", "x+18 w16", "Y")
@@ -475,7 +500,7 @@ PosRow(&ex, &ey, x, y, which) {
     sg.Add("UpDown", "Range0-" SH " 0x80", y)
     ex.OnEvent("Change", (*) => PosChanged(which))
     ey.OnEvent("Change", (*) => PosChanged(which))
-    bPick   := sg.Add("Button", "xm y+8 w145 h30", "Pick on screen")
+    bPick   := sg.Add("Button", "xs y+8 w145 h30", "Pick on screen")
     bCenter := sg.Add("Button", "x+10 w145 h30", "Center")
     bPick.OnEvent("Click", (*) => PickPosition(which))
     bCenter.OnEvent("Click", (*) => (which = "pos") ? SetPos(SW // 2, SH // 2) : SetSrc(SW // 2, SH // 2))

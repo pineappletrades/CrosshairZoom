@@ -273,18 +273,10 @@ DrawShape(g, argb, grow) {
 
 ; ================= Settings window =================
 
-ShowCrosshairSettings(*) {
-    global cg, chModeRb, chColorSw, chOutSw, chStyleDD, chNameEd, chImgTxt, chOffX, chOffY, chShowCb, chDotCb
-    if cg {
-        cg.Show()
-        return
-    }
-    cg := Gui("+AlwaysOnTop", "CrosshairZoom - Crosshair")
-    cg.SetFont("s10", "Segoe UI")
-    cg.MarginX := 18, cg.MarginY := 14
-
+BuildCrosshairTab() {
+    global chModeRb, chColorSw, chOutSw, chStyleDD, chNameEd, chImgTxt, chOffX, chOffY, chShowCb, chDotCb, chKeyTxt, chKeyBtn
     ; ---------- Left column ----------
-    chShowCb := cg.Add("Checkbox", "xm Section", "Crosshair enabled")
+    chShowCb := cg.Add("Checkbox", "Section", "Crosshair enabled")
     chShowCb.OnEvent("Click", (*) => ToggleCrosshair())
 
     ChHead("Crosshair key", "xs y+12")
@@ -361,15 +353,10 @@ ShowCrosshairSettings(*) {
     btnCen := cg.Add("Button", "xs y+8 w290 h30", "Center crosshair")
     btnCen.OnEvent("Click", (*) => (ChSet("OffX", 0), ChSet("OffY", 0)))
 
-    btnZoom := cg.Add("Button", "xs y+8 w290 h30", "Zoom settings...  (F4)")
-    btnZoom.OnEvent("Click", (*) => ShowSettings())
-
     cg.SetFont("s9 c808080")
     cg.Add("Text", "xs y+12 w290", "Changes apply instantly and save to the selected profile.")
 
-    cg.OnEvent("Close", (*) => cg.Hide())
-    ChSync()
-    cg.Show("AutoSize")
+    cg.SetFont("s10 cDefault")
 }
 
 ChHead(text, opts) {
