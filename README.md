@@ -6,6 +6,8 @@ so nothing is injected into any game or app.
 
 ![Preview](screenshots/preview.png)
 
+![Settings window](screenshots/settings_in_game.png)
+
 ## Scripts
 
 | Script | What it does |
@@ -28,6 +30,7 @@ so nothing is injected into any game or app.
 | F9 / F8 | Zoom in / out (1.25x to 6x) |
 | F7 / F6 | Bubble bigger / smaller (100 to 1000 px) |
 | F5 | Switch shape: circle / box |
+| F4 | Open settings window (or tray icon → Settings) |
 | F10 | Quit |
 
 Your zoom, size and shape are saved to `BubbleZoom.ini` and restored next launch.
