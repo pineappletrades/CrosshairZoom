@@ -10,7 +10,7 @@
 ; F4:      Open settings window (also: tray icon -> Settings)
 ; F9/F8:   Zoom in / out
 ; F7/F6:   Bubble bigger / smaller
-; F5:      Cycle shape (circle, box, rectangle, hexagon, star, Star of David)
+; F5:      Cycle shape (circle, box, rectangle, hexagon, star, Star of David, heart)
 ; F10:     Quit
 ; Tip: run your game in Borderless Windowed.
 ; ------------------------------------------------------------
@@ -18,8 +18,8 @@
 CoordMode("Mouse", "Screen")
 
 ; ===== Defaults =====
-global SHAPES      := ["circle", "box", "rectangle", "hexagon", "star", "david"]
-global SHAPE_NAMES := ["Circle", "Box", "Rectangle", "Hexagon", "Star", "Star of David"]
+global SHAPES      := ["circle", "box", "rectangle", "hexagon", "star", "david", "heart"]
+global SHAPE_NAMES := ["Circle", "Box", "Rectangle", "Hexagon", "Star", "Star of David", "Heart"]
 global DEF_ZOOM := 2.0, DEF_SIZE := 300, DEF_SHAPE := "circle", DEF_KEY := "XButton2"
 global DEF_MODE := "hold"      ; "hold" = zoom while held, "toggle" = press once on / once off
 global REFRESH  := 8            ; ms between frames (8 = ~120 fps)
@@ -175,6 +175,8 @@ Layout() {
             WinSetRegion(StarPoints(5, 0.382), win)
         case "david":                       ; 6-point Star of David
             WinSetRegion(StarPoints(6, 0.57735), win)
+        case "heart":
+            WinSetRegion(HeartPoints(), win)
         default:                            ; box
             WinSetRegion(, win)
     }
@@ -193,6 +195,19 @@ StarPoints(n, innerRatio) {
         a := -1.5707963 + (A_Index - 1) * 3.14159265 / n     ; start pointing up
         rad := Mod(A_Index, 2) ? ro : ri
         pts .= Round(c + rad * Cos(a)) "-" Round(c + rad * Sin(a)) " "
+    }
+    return Trim(pts)
+}
+
+; Outline of a heart that fits the bubble (classic heart curve, 48 points)
+HeartPoints() {
+    pts := ""
+    loop 48 {
+        t  := (A_Index - 1) * 6.2831853 / 48
+        sn := Sin(t)
+        x  := 16 * sn * sn * sn
+        y  := 13 * Cos(t) - 5 * Cos(2 * t) - 2 * Cos(3 * t) - Cos(4 * t)
+        pts .= Round(SIZE / 2 + x * SIZE / 34) "-" Round(SIZE / 2 - (y + 2.6) * SIZE / 34) " "
     }
     return Trim(pts)
 }
