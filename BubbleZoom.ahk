@@ -2,7 +2,7 @@
 #SingleInstance Force
 ; ------------------------------------------------------------
 ; BubbleZoom - hold a key to show a zoom bubble (circle or box)
-; anywhere on the screen. Uses the Windows Magnification API
+; anywhere on the screen, zooming in on any spot you choose. Uses the Windows Magnification API
 ; (same as Windows Magnifier). Nothing is injected into any game.
 ;
 ; Hold or toggle: your zoom key (default: mouse side button) -> show bubble
@@ -20,7 +20,6 @@ CoordMode("Mouse", "Screen")
 ; ===== Defaults =====
 global DEF_ZOOM := 2.0, DEF_SIZE := 300, DEF_SHAPE := "circle", DEF_KEY := "XButton2"
 global DEF_MODE := "hold"      ; "hold" = zoom while held, "toggle" = press once on / once off
-global DEF_SOURCE := "center"   ; "center" = always zoom the screen center, "under" = zoom what's under the bubble
 global REFRESH  := 8            ; ms between frames (8 = ~120 fps)
 global SW := A_ScreenWidth, SH := A_ScreenHeight
 ; ====================
@@ -31,15 +30,16 @@ global ZOOM     := Float(IniRead(INI, "Bubble", "Zoom", DEF_ZOOM))
 global SIZE     := Integer(IniRead(INI, "Bubble", "Size", DEF_SIZE))
 global SHAPE    := IniRead(INI, "Bubble", "Shape", DEF_SHAPE)
 global HOLD_KEY := IniRead(INI, "Bubble", "HoldKey", DEF_KEY)
-global POSX     := Integer(IniRead(INI, "Bubble", "PosX", SW // 2))   ; bubble center X
-global POSY     := Integer(IniRead(INI, "Bubble", "PosY", SH // 2))   ; bubble center Y
-global SOURCE   := IniRead(INI, "Bubble", "Source", DEF_SOURCE)
+global POSX     := Integer(IniRead(INI, "Bubble", "PosX", SW // 2))   ; where the bubble appears (center X)
+global POSY     := Integer(IniRead(INI, "Bubble", "PosY", SH // 2))   ; where the bubble appears (center Y)
+global SRCX     := Integer(IniRead(INI, "Bubble", "SrcX", SW // 2))   ; where it zooms in from (center X)
+global SRCY     := Integer(IniRead(INI, "Bubble", "SrcY", SH // 2))   ; where it zooms in from (center Y)
 global MODE     := IniRead(INI, "Bubble", "Mode", DEF_MODE)
 
 global showing := false, syncing := false, boundKey := "", keyDown := false
 global sg := 0, zoomSl := 0, zoomTxt := 0, sizeSl := 0, sizeTxt := 0
 global rCircle := 0, rBox := 0, keyTxt := 0, keyBtn := 0
-global xEdit := 0, yEdit := 0, rCenter := 0, rUnder := 0, rHold := 0, rToggle := 0
+global xEdit := 0, yEdit := 0, sxEdit := 0, syEdit := 0, rHold := 0, rToggle := 0
 
 DllCall("LoadLibrary", "Str", "Magnification.dll", "Ptr")
 if !DllCall("Magnification\MagInitialize") {
@@ -174,8 +174,7 @@ Layout() {
 
 ; Point the magnifier at the zoom target and redraw
 Refresh() {
-    cx := (SOURCE = "under") ? POSX : SW / 2
-    cy := (SOURCE = "under") ? POSY : SH / 2
+    cx := SRCX, cy := SRCY
     srcW := SIZE / ZOOM
     left := Round(cx - srcW / 2)
     top  := Round(cy - srcW / 2)
@@ -219,9 +218,10 @@ SetMode(m) {
     Apply()
 }
 
-SetSource(s) {
-    global SOURCE
-    SOURCE := s
+SetSrc(x, y) {
+    global SRCX, SRCY
+    SRCX := Max(0, Min(SW, Integer(x)))
+    SRCY := Max(0, Min(SH, Integer(y)))
     Apply()
 }
 
@@ -235,7 +235,8 @@ Apply() {
     IniWrite(HOLD_KEY, INI, "Bubble", "HoldKey")
     IniWrite(POSX,     INI, "Bubble", "PosX")
     IniWrite(POSY,     INI, "Bubble", "PosY")
-    IniWrite(SOURCE,   INI, "Bubble", "Source")
+    IniWrite(SRCX,     INI, "Bubble", "SrcX")
+    IniWrite(SRCY,     INI, "Bubble", "SrcY")
     IniWrite(MODE,     INI, "Bubble", "Mode")
     SyncGui()
     if !(sg && WinActive("ahk_id " sg.Hwnd)) {
@@ -258,12 +259,14 @@ SyncGui() {
     sizeTxt.Text := SIZE " px"
     rCircle.Value := (SHAPE = "circle")
     rBox.Value    := (SHAPE = "box")
-    rCenter.Value := (SOURCE = "center")
-    rUnder.Value  := (SOURCE = "under")
     if (xEdit.Value != String(POSX))
         xEdit.Value := POSX
     if (yEdit.Value != String(POSY))
         yEdit.Value := POSY
+    if (sxEdit.Value != String(SRCX))
+        sxEdit.Value := SRCX
+    if (syEdit.Value != String(SRCY))
+        syEdit.Value := SRCY
     keyTxt.Text := HOLD_KEY
     rHold.Value   := (MODE = "hold")
     rToggle.Value := (MODE = "toggle")
@@ -272,7 +275,7 @@ SyncGui() {
 
 ShowSettings() {
     global sg, zoomSl, zoomTxt, sizeSl, sizeTxt, rCircle, rBox, keyTxt, keyBtn
-    global xEdit, yEdit, rCenter, rUnder, rHold, rToggle
+    global xEdit, yEdit, sxEdit, syEdit, rHold, rToggle
     if sg {
         sg.Show()
         return
@@ -300,27 +303,15 @@ ShowSettings() {
     rCircle.OnEvent("Click", (*) => SetShape("circle"))
     rBox.OnEvent("Click", (*) => SetShape("box"))
 
-    ; --- Position ---
-    Heading("Bubble position (center, in pixels)", "xm y+16")
-    sg.Add("Text", "xm w16", "X")
-    xEdit := sg.Add("Edit", "x+4 w80 Number", POSX)
-    sg.Add("UpDown", "Range0-" SW " 0x80", POSX)          ; 0x80 = no thousands separator
-    sg.Add("Text", "x+18 w16", "Y")
-    yEdit := sg.Add("Edit", "x+4 w80 Number", POSY)
-    sg.Add("UpDown", "Range0-" SH " 0x80", POSY)
-    xEdit.OnEvent("Change", PosChanged)
-    yEdit.OnEvent("Change", PosChanged)
+    ; --- Where the bubble appears ---
+    Heading("Bubble appears at (X / Y)", "xm y+16")
+    PosRow(&xEdit, &yEdit, POSX, POSY, "pos")
 
-    btnPick   := sg.Add("Button", "xm y+8 w145 h30", "Pick on screen")
-    btnCenter := sg.Add("Button", "x+10 w145 h30", "Center")
-    btnPick.OnEvent("Click", PickPosition)
-    btnCenter.OnEvent("Click", (*) => SetPos(SW // 2, SH // 2))
-
-    sg.Add("Text", "xm y+10", "Zoom into:")
-    rCenter := sg.Add("Radio", "xm Group", "Screen center (crosshair)")
-    rUnder  := sg.Add("Radio", "xm", "Whatever is under the bubble")
-    rCenter.OnEvent("Click", (*) => SetSource("center"))
-    rUnder.OnEvent("Click", (*) => SetSource("under"))
+    ; --- Where it zooms in from ---
+    Heading("Zooms in from (X / Y)", "xm y+16")
+    PosRow(&sxEdit, &syEdit, SRCX, SRCY, "src")
+    bBoth := sg.Add("Button", "xm y+8 w300 h30", "Center both")
+    bBoth.OnEvent("Click", CenterBoth)
 
     ; --- Hotkey ---
     Heading("Zoom key", "xm y+16")
@@ -352,19 +343,41 @@ Heading(text, opts) {
     sg.SetFont("s10 norm")
 }
 
-PosChanged(*) {
+; One row of X / Y boxes plus "Pick on screen" and "Center" buttons
+PosRow(&ex, &ey, x, y, which) {
+    sg.Add("Text", "xm w16", "X")
+    ex := sg.Add("Edit", "x+4 w80 Number", x)
+    sg.Add("UpDown", "Range0-" SW " 0x80", x)          ; 0x80 = no thousands separator
+    sg.Add("Text", "x+18 w16", "Y")
+    ey := sg.Add("Edit", "x+4 w80 Number", y)
+    sg.Add("UpDown", "Range0-" SH " 0x80", y)
+    ex.OnEvent("Change", (*) => PosChanged(which))
+    ey.OnEvent("Change", (*) => PosChanged(which))
+    bPick   := sg.Add("Button", "xm y+8 w145 h30", "Pick on screen")
+    bCenter := sg.Add("Button", "x+10 w145 h30", "Center")
+    bPick.OnEvent("Click", (*) => PickPosition(which))
+    bCenter.OnEvent("Click", (*) => (which = "pos") ? SetPos(SW // 2, SH // 2) : SetSrc(SW // 2, SH // 2))
+}
+
+PosChanged(which) {
     if syncing
         return
-    x := xEdit.Value, y := yEdit.Value
-    if (x = "" || y = "")
-        return
-    SetPos(x, y)
+    if (which = "pos") {
+        x := xEdit.Value, y := yEdit.Value
+        if (x != "" && y != "")
+            SetPos(x, y)
+    } else {
+        x := sxEdit.Value, y := syEdit.Value
+        if (x != "" && y != "")
+            SetSrc(x, y)
+    }
 }
 
 ; Hide the window, wait for a left click anywhere, put the bubble there
-PickPosition(*) {
+PickPosition(which) {
     sg.Hide()
-    ToolTip("Click anywhere to place the bubble  (Esc = cancel)")
+    msg := (which = "pos") ? "Click where the bubble should APPEAR  (Esc = cancel)" : "Click the spot to ZOOM IN ON  (Esc = cancel)"
+    ToolTip(msg)
     KeyWait("LButton")
     loop {
         if GetKeyState("Escape", "P")
@@ -372,7 +385,7 @@ PickPosition(*) {
         if GetKeyState("LButton", "P") {
             MouseGetPos(&mx, &my)
             KeyWait("LButton")
-            SetPos(mx, my)
+            (which = "pos") ? SetPos(mx, my) : SetSrc(mx, my)
             break
         }
         Sleep(10)
@@ -418,10 +431,17 @@ CaptureKey(*) {
     Apply()
 }
 
+CenterBoth(*) {
+    global POSX, POSY, SRCX, SRCY
+    POSX := SW // 2, POSY := SH // 2
+    SRCX := SW // 2, SRCY := SH // 2
+    Apply()
+}
+
 ResetDefaults(*) {
-    global ZOOM, SIZE, SHAPE, POSX, POSY, SOURCE, MODE
+    global ZOOM, SIZE, SHAPE, POSX, POSY, SRCX, SRCY, MODE
     ZOOM := DEF_ZOOM, SIZE := DEF_SIZE, SHAPE := DEF_SHAPE
-    POSX := SW // 2, POSY := SH // 2, SOURCE := DEF_SOURCE, MODE := DEF_MODE
+    POSX := SW // 2, POSY := SH // 2, SRCX := SW // 2, SRCY := SH // 2, MODE := DEF_MODE
     BindKey(DEF_KEY)
     Apply()
 }

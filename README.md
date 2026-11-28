@@ -37,8 +37,9 @@ so nothing is injected into any game or app.
 
 - Zoom level and bubble size sliders
 - Shape: circle or box
-- Bubble position: X / Y in pixels, **Pick on screen** (click where you want it), or **Center**
-- Zoom into: the screen center (crosshair) or whatever is under the bubble
+- **Bubble appears at** X / Y: where the bubble shows on screen
+- **Zooms in from** X / Y: the spot it magnifies (default: screen center / crosshair)
+- Each position has **Pick on screen** (click a spot) and **Center**; **Center both** resets both
 - Zoom key: **Change key...** then press any keyboard key or mouse button (Esc cancels)
 - Hold to zoom, or toggle on / off
 
