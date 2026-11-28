@@ -1,6 +1,6 @@
 # BubbleZoom
 
-Hold a key to zoom into the center of your screen with a circle or box "scope" bubble.
+Hold or toggle any key to show a circle or box zoom bubble, placed anywhere on your screen.
 It uses the built-in Windows Magnification API (the same one Windows Magnifier uses),
 so nothing is injected into any game or app.
 
@@ -25,15 +25,24 @@ so nothing is injected into any game or app.
 
 | Key | Action |
 |---|---|
-| Hold mouse side button | Show zoom bubble |
-| Scroll wheel (while holding) | Zoom in / out |
+| Your zoom key (default mouse side button) | Show bubble (hold or toggle, your choice) |
+| Scroll wheel (while bubble is showing) | Zoom in / out |
 | F9 / F8 | Zoom in / out (1.25x to 6x) |
 | F7 / F6 | Bubble bigger / smaller (100 to 1000 px) |
 | F5 | Switch shape: circle / box |
 | F4 | Open settings window (or tray icon → Settings) |
 | F10 | Quit |
 
-Your zoom, size and shape are saved to `BubbleZoom.ini` and restored next launch.
+### Settings window (F4)
+
+- Zoom level and bubble size sliders
+- Shape: circle or box
+- Bubble position: X / Y in pixels, **Pick on screen** (click where you want it), or **Center**
+- Zoom into: the screen center (crosshair) or whatever is under the bubble
+- Zoom key: **Change key...** then press any keyboard key or mouse button (Esc cancels)
+- Hold to zoom, or toggle on / off
+
+All settings are saved to `BubbleZoom.ini` and restored next launch.
 Defaults (`ZOOM`, `SIZE`, `SHAPE`, `HOLD_KEY`) are at the top of the script.
 
 ## Notes
