@@ -6,6 +6,7 @@
 ; (same as Windows Magnifier). Nothing is injected into any game.
 ;
 ; Hold:   Mouse side button (XButton2) -> show zoom bubble
+; Scroll:  Zoom in / out (while holding)
 ; F9/F8:  Zoom in / out
 ; F7/F6:  Bubble bigger / smaller
 ; F5:     Switch shape (circle <-> box)
@@ -22,6 +23,12 @@ global REFRESH  := 8            ; ms between frames (8 = ~120 fps)
 ; ===================================
 
 global showing := false
+
+; Load saved settings (if any) from BubbleZoom.ini next to this script
+global INI := A_ScriptDir "\BubbleZoom.ini"
+ZOOM  := Float(IniRead(INI, "Bubble", "Zoom",  ZOOM))
+SIZE  := Integer(IniRead(INI, "Bubble", "Size",  SIZE))
+SHAPE := IniRead(INI, "Bubble", "Shape", SHAPE)
 
 DllCall("LoadLibrary", "Str", "Magnification.dll", "Ptr")
 if !DllCall("Magnification\MagInitialize") {
@@ -64,6 +71,13 @@ F7:: Change("size", 50)
 F6:: Change("size", -50)
 F5:: Change("shape", 0)
 F10:: ExitApp()
+
+; Scroll wheel changes zoom ONLY while the bubble is showing
+; (normal scrolling / weapon switching works the rest of the time)
+#HotIf showing
+WheelUp:: Change("zoom", 0.25)
+WheelDown:: Change("zoom", -0.25)
+#HotIf
 
 ZoomOn(*) {
     global showing
@@ -124,6 +138,9 @@ Change(what, step) {
     Layout()
     if showing
         Refresh()
+    IniWrite(ZOOM,  INI, "Bubble", "Zoom")
+    IniWrite(SIZE,  INI, "Bubble", "Size")
+    IniWrite(SHAPE, INI, "Bubble", "Shape")
     ToolTip("Zoom " Format("{:.2f}", ZOOM) "x  |  Size " SIZE "px  |  " SHAPE)
     SetTimer(() => ToolTip(), -1200)
 }

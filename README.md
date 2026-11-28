@@ -24,12 +24,14 @@ so nothing is injected into any game or app.
 | Key | Action |
 |---|---|
 | Hold mouse side button | Show zoom bubble |
+| Scroll wheel (while holding) | Zoom in / out |
 | F9 / F8 | Zoom in / out (1.25x to 6x) |
 | F7 / F6 | Bubble bigger / smaller (100 to 1000 px) |
 | F5 | Switch shape: circle / box |
 | F10 | Quit |
 
-Starting values (`ZOOM`, `SIZE`, `SHAPE`, `HOLD_KEY`) are at the top of the script.
+Your zoom, size and shape are saved to `BubbleZoom.ini` and restored next launch.
+Defaults (`ZOOM`, `SIZE`, `SHAPE`, `HOLD_KEY`) are at the top of the script.
 
 ## Notes
 
