@@ -235,37 +235,38 @@ RenderCrosshair() {
 }
 
 ; Draw the crosshair shape in one color. grow > 0 = outline pass (drawn bigger, behind).
-DrawShape(g, argb, grow) {
-    s := CH, style := s["Style"], L := s["Length"], T := s["Thick"], G := s["Gap"], o := grow
-    R := G + L                                    ; radius for circle / square / triangle
+DrawShape(gfx, argb, grow) {
+    ; note: AutoHotkey names are case-insensitive, so every name here is unique ignoring case
+    s := CH, style := s["Style"], len := s["Length"], th := s["Thick"], gap := s["Gap"], o := grow
+    rad := gap + len                              ; radius for circle / square / triangle
     DllCall("gdiplus\GdipCreateSolidFill", "UInt", argb, "Ptr*", &br := 0)
-    DllCall("gdiplus\GdipCreatePen1", "UInt", argb, "Float", T + 2 * o, "Int", 2, "Ptr*", &pen := 0)
+    DllCall("gdiplus\GdipCreatePen1", "UInt", argb, "Float", th + 2 * o, "Int", 2, "Ptr*", &pen := 0)
 
     switch style {
         case "cross", "t", "x":
-            arms := [[-T / 2, G, T, L], [G, -T / 2, L, T], [-G - L, -T / 2, L, T]]   ; down, right, left
+            arms := [[-th / 2, gap, th, len], [gap, -th / 2, len, th], [-gap - len, -th / 2, len, th]]   ; down, right, left
             if (style != "t")
-                arms.Push([-T / 2, -G - L, T, L])                                    ; up
-            if (L > 0)
-                for r in arms
-                    DllCall("gdiplus\GdipFillRectangle", "Ptr", g, "Ptr", br
-                        , "Float", r[1] - o, "Float", r[2] - o, "Float", r[3] + 2 * o, "Float", r[4] + 2 * o)
+                arms.Push([-th / 2, -gap - len, th, len])                                            ; up
+            if (len > 0)
+                for arm in arms
+                    DllCall("gdiplus\GdipFillRectangle", "Ptr", gfx, "Ptr", br
+                        , "Float", arm[1] - o, "Float", arm[2] - o, "Float", arm[3] + 2 * o, "Float", arm[4] + 2 * o)
         case "circle":
-            DllCall("gdiplus\GdipDrawEllipse", "Ptr", g, "Ptr", pen, "Float", -R, "Float", -R, "Float", 2 * R, "Float", 2 * R)
+            DllCall("gdiplus\GdipDrawEllipse", "Ptr", gfx, "Ptr", pen, "Float", -rad, "Float", -rad, "Float", 2 * rad, "Float", 2 * rad)
         case "square":
-            DllCall("gdiplus\GdipDrawRectangle", "Ptr", g, "Ptr", pen, "Float", -R, "Float", -R, "Float", 2 * R, "Float", 2 * R)
+            DllCall("gdiplus\GdipDrawRectangle", "Ptr", gfx, "Ptr", pen, "Float", -rad, "Float", -rad, "Float", 2 * rad, "Float", 2 * rad)
         case "triangle":
-            p := Buffer(24)
+            pts := Buffer(24)
             loop 3 {
                 ang := -1.5707963 + (A_Index - 1) * 2.0943951
-                NumPut("Float", R * Cos(ang), "Float", R * Sin(ang), p, (A_Index - 1) * 8)
+                NumPut("Float", rad * Cos(ang), "Float", rad * Sin(ang), pts, (A_Index - 1) * 8)
             }
-            DllCall("gdiplus\GdipDrawPolygon", "Ptr", g, "Ptr", pen, "Ptr", p, "Int", 3)
+            DllCall("gdiplus\GdipDrawPolygon", "Ptr", gfx, "Ptr", pen, "Ptr", pts, "Int", 3)
     }
 
     if (s["Dot"] || style = "dot") {
-        r := s["DotSize"] / 2 + o
-        DllCall("gdiplus\GdipFillEllipse", "Ptr", g, "Ptr", br, "Float", -r, "Float", -r, "Float", 2 * r, "Float", 2 * r)
+        dr := s["DotSize"] / 2 + o
+        DllCall("gdiplus\GdipFillEllipse", "Ptr", gfx, "Ptr", br, "Float", -dr, "Float", -dr, "Float", 2 * dr, "Float", 2 * dr)
     }
     DllCall("gdiplus\GdipDeletePen", "Ptr", pen)
     DllCall("gdiplus\GdipDeleteBrush", "Ptr", br)
