@@ -20,13 +20,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          function Get-LatestZip($repo) {
+            $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers $h
+            $a = $rel.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1
+            if (-not $a) { throw "No zip asset in $repo $($rel.tag_name)" }
+            Write-Host "$repo -> $($rel.tag_name) / $($a.name)"
+            return $a.browser_download_url
+          }
           New-Item -ItemType Directory -Force ahk | Out-Null
-          Invoke-WebRequest https://www.autohotkey.com/download/ahk-v2.zip -OutFile ahk.zip
+          Invoke-WebRequest (Get-LatestZip 'AutoHotkey/AutoHotkey') -OutFile ahk.zip
           Expand-Archive ahk.zip -DestinationPath ahk -Force
-          $rel = Invoke-RestMethod https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
-          $asset = $rel.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1
-          Invoke-WebRequest $asset.browser_download_url -OutFile ahk2exe.zip
+          Invoke-WebRequest (Get-LatestZip 'AutoHotkey/Ahk2Exe') -OutFile ahk2exe.zip
           Expand-Archive ahk2exe.zip -DestinationPath ahk\Compiler -Force
+          Get-ChildItem ahk -Recurse -Filter *.exe | Select-Object FullName
 
       - name: Compile to a single .exe
         shell: pwsh
