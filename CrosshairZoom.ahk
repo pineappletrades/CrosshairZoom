@@ -26,6 +26,13 @@
 CoordMode("Mouse", "Screen")
 DetectHiddenWindows(true)     ; our overlay windows start hidden; let Win* functions find them
 
+; Automated test (only when CZ_SMOKETEST is set, e.g. on GitHub Actions):
+; print runtime errors to the console instead of showing a popup.
+if EnvGet("CZ_SMOKETEST") {
+    OnError(SmokeError)
+    SetTimer(SmokeTest, -1500)
+}
+
 ; ===== Defaults =====
 global SHAPES      := ["circle", "box", "rectangle", "hexagon", "star", "david", "heart"]
 global SHAPE_NAMES := ["Circle", "Box", "Rectangle", "Hexagon", "Star", "Star of David", "Heart"]
@@ -612,6 +619,37 @@ ResetDefaults(*) {
     POSX := SW // 2, POSY := SH // 2, SRCX := SW // 2, SRCY := SH // 2, MODE := DEF_MODE
     BindKey(DEF_KEY)
     Apply()
+}
+
+
+; ================= Automated smoke test =================
+SmokeError(e, *) {
+    FileAppend("RUNTIME ERROR: " e.Message " | " e.Extra " | " e.What " | line " e.Line "`n", "*")
+    ExitApp(2)
+}
+
+SmokeTest() {
+    FileAppend("started`n", "*")
+    if !CH_ON
+        ToggleCrosshair()
+    for st in CH_STYLES {
+        CH["Style"] := st
+        CH["Dot"] := 1
+        RenderCrosshair()
+    }
+    FileAppend("crosshair styles ok`n", "*")
+    OpenApp(1)
+    OpenApp(2)
+    FileAppend("app window + tabs ok`n", "*")
+    for sh in SHAPES
+        SetShape(sh)
+    SetPos(500, 300), SetSrc(800, 450)
+    ZoomOn(), Sleep(300), ZoomOff()
+    FileAppend("zoom shapes + bubble ok`n", "*")
+    SetChKeyMode("hold"), SetChKeyMode("toggle")
+    SwitchProfile(2), SwitchProfile(1)
+    FileAppend("SMOKE OK`n", "*")
+    ExitApp(0)
 }
 
 #Include %A_ScriptDir%\Crosshair.ahk

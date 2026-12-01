@@ -42,6 +42,15 @@ jobs:
           Write-Host $out
           if ($LASTEXITCODE -ne 0) { throw "Script has errors (see above)" }
 
+      - name: Smoke test (launch the app and exercise every feature)
+        shell: pwsh
+        run: |
+          $env:CZ_SMOKETEST = "1"
+          $p = Start-Process ahk\AutoHotkey64.exe -ArgumentList 'CrosshairZoom.ahk' -RedirectStandardOutput smoke.txt -PassThru
+          if (-not $p.WaitForExit(45000)) { Stop-Process $p -Force; Get-Content smoke.txt; throw "Smoke test timed out (a popup is probably blocking)" }
+          Get-Content smoke.txt
+          if (-not (Select-String -Path smoke.txt -Pattern 'SMOKE OK' -Quiet)) { throw "Smoke test failed (see above)" }
+
       - name: Compile to a single .exe
         shell: pwsh
         run: |
