@@ -580,6 +580,7 @@ CaptureAnyKey() {
         Sleep(10)
     }
     Suspend(false)
+    global lastCapture := ih.EndReason " / " ih.EndKey
     if (mouse != "") {
         KeyWait(mouse)
         return mouse
@@ -660,7 +661,10 @@ SmokeTest() {
     k2 := CaptureAnyKey()
     SetTimer(() => Send("{Escape}"), -400)
     k3 := CaptureAnyKey()
-    FileAppend("captured: [" k1 "] [" k2 "] [" k3 "]`n", "*")
+    FileAppend("captured: [" k1 "] [" k2 "] [" k3 "]  last=" lastCapture "`n", "*")
+    ; also check whether this machine delivers simulated keys at all
+    ih2 := InputHook("L1 T2"), ih2.Start(), SetTimer(() => SendEvent("z"), -300), ih2.Wait()
+    FileAppend("plain InputHook test: reason=" ih2.EndReason " input=[" ih2.Input "]`n", "*")
     if (k1 != "q" || k2 != "Numpad5" || k3 != "")
         throw Error("key capture returned the wrong keys")
     if !(BindKey("q") && ChBindKey("Numpad5"))
