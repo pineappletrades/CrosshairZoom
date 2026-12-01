@@ -35,6 +35,13 @@ jobs:
           Expand-Archive ahk2exe.zip -DestinationPath ahk\Compiler -Force
           Get-ChildItem ahk -Recurse -Filter *.exe | Select-Object FullName
 
+      - name: Stamp the build number
+        shell: pwsh
+        run: |
+          (Get-Content CrosshairZoom.ahk -Raw) -replace 'APP_VER := "dev"', 'APP_VER := "${{ github.run_number }}"' |
+            Set-Content CrosshairZoom.ahk -Encoding utf8
+          Select-String -Path CrosshairZoom.ahk -Pattern 'APP_VER :='
+
       - name: Check the script for errors
         shell: pwsh
         run: |
@@ -63,7 +70,7 @@ jobs:
       - name: Upload the .exe (Actions tab -> this run -> Artifacts)
         uses: actions/upload-artifact@v4
         with:
-          name: CrosshairZoom
+          name: CrosshairZoom-build-${{ github.run_number }}
           path: dist/CrosshairZoom.exe
 
       - name: Attach to a GitHub Release (only when you push a tag like v1.0.0)

@@ -176,6 +176,8 @@ RaiseCrosshair() {
 ; ================= Drawing (GDI+) =================
 
 RenderCrosshair() {
+    if !CH.Has("Style")                 ; safety: settings missing -> reload the profile
+        LoadProfile(CH_PROFILE)
     if !CH_ON {
         chGui.Hide()
         return

@@ -2,6 +2,7 @@
 ;@Ahk2Exe-SetName CrosshairZoom
 ;@Ahk2Exe-SetDescription CrosshairZoom - crosshair overlay and zoom bubble
 ;@Ahk2Exe-SetVersion 1.0.0
+global APP_VER := "dev"     ; replaced with the build number by GitHub Actions
 #SingleInstance Force
 #Include %A_ScriptDir%\Crosshair.ahk   ; crosshair module (must load first: it sets up its globals)
 ; ------------------------------------------------------------
@@ -109,7 +110,7 @@ A_TrayMenu.Add("Crosshair tab (F3)", (*) => ShowCrosshairSettings())
 A_TrayMenu.Add("Zoom tab (F4)", (*) => ShowSettings())
 A_TrayMenu.Add("Crosshair on / off", (*) => ToggleCrosshair())
 A_TrayMenu.Default := "Crosshair tab (F3)"
-A_IconTip := "CrosshairZoom - F3 crosshair, F4 zoom"
+A_IconTip := "CrosshairZoom build " APP_VER " - F3 crosshair, F4 zoom"
 
 F3:: ShowCrosshairSettings()
 F4:: ShowSettings()
@@ -411,7 +412,7 @@ SyncGui() {
 OpenApp(tabIndex := 1) {
     global sg, cg, appTab
     if !sg {
-        sg := Gui("+AlwaysOnTop", "CrosshairZoom")
+        sg := Gui("+AlwaysOnTop", "CrosshairZoom  (build " APP_VER ")")
         cg := sg                                   ; both tabs live in this one window
         sg.SetFont("s10", "Segoe UI")
         sg.MarginX := 14, sg.MarginY := 12
