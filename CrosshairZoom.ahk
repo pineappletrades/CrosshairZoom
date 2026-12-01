@@ -30,7 +30,7 @@ global SHAPES      := ["circle", "box", "rectangle", "hexagon", "star", "david",
 global SHAPE_NAMES := ["Circle", "Box", "Rectangle", "Hexagon", "Star", "Star of David", "Heart"]
 global DEF_ZOOM := 2.0, DEF_SIZE := 300, DEF_SHAPE := "circle", DEF_KEY := "XButton2"
 global DEF_MODE := "hold"      ; "hold" = zoom while held, "toggle" = press once on / once off
-global REFRESH  := 8            ; ms between frames (8 = ~120 fps)
+global REFRESH_MS  := 8            ; ms between frames (8 = ~120 fps)
 global SW := A_ScreenWidth, SH := A_ScreenHeight
 ; ====================
 
@@ -167,7 +167,7 @@ ZoomOn(*) {
     Refresh()
     host.Show("NA")
     RaiseCrosshair()
-    SetTimer(Refresh, REFRESH)
+    SetTimer(Refresh, REFRESH_MS)
 }
 
 ZoomOff(*) {
