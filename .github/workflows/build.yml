@@ -35,6 +35,13 @@ jobs:
           Expand-Archive ahk2exe.zip -DestinationPath ahk\Compiler -Force
           Get-ChildItem ahk -Recurse -Filter *.exe | Select-Object FullName
 
+      - name: Check the script for errors
+        shell: pwsh
+        run: |
+          $out = & ahk\AutoHotkey64.exe /ErrorStdOut=UTF-8 /validate CrosshairZoom.ahk 2>&1 | Out-String
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "Script has errors (see above)" }
+
       - name: Compile to a single .exe
         shell: pwsh
         run: |
