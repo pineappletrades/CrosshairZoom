@@ -560,35 +560,39 @@ PickPosition(which) {
     ZoomOn(), SetTimer(ZoomOff, -2000)
 }
 
-; Wait for the next key or mouse button press. Returns its name, or "" if cancelled.
+; Wait for the next key or mouse button press. Returns its name, or "" if cancelled (Esc / 10 s).
+; Keyboard: InputHook catches every key (and swallows it so nothing else reacts).
+; Mouse: right / middle / side buttons are polled at the same time.
 CaptureAnyKey() {
     KeyWait("LButton")                     ; let go of the click on the button
-    Sleep(150)
-    found := ""
-    start := A_TickCount
-    while (A_TickCount - start < 10000 && found = "") {
-        loop 253 {
-            vk := A_Index + 1              ; vk02..vkFE (skips left click)
-            code := Format("vk{:02X}", vk)
-            if GetKeyState(code, "P") {
-                found := (vk = 0x1B) ? "ESC" : code
+    Suspend(true)                          ; our own hotkeys (F3, zoom key...) pause while choosing
+    ih := InputHook("L0 T10")
+    ih.KeyOpt("{All}", "ES")               ; any key ends the wait and is swallowed
+    ih.Start()
+    mouse := ""
+    while ih.InProgress {
+        for btn in ["RButton", "MButton", "XButton1", "XButton2"]
+            if GetKeyState(btn, "P") {
+                mouse := btn
+                ih.Stop()
                 break
             }
-        }
         Sleep(10)
     }
-    if (found = "" || found = "ESC")
+    Suspend(false)
+    if (mouse != "") {
+        KeyWait(mouse)
+        return mouse
+    }
+    if (ih.EndReason != "EndKey" || ih.EndKey = "Escape")
         return ""
-    name := GetKeyName(found)
-    if (name = "")
-        name := found
-    KeyWait(name)                          ; don't trigger it right away
-    return name
+    name := GetKeyName(ih.EndKey)
+    return (name != "") ? name : ih.EndKey
 }
 
 CaptureKey(*) {
     keyBtn.Enabled := false
-    keyTxt.Text := "Press any key..."
+    keyTxt.Text := "Press a key... (Esc = cancel)"
     name := CaptureAnyKey()
     keyBtn.Enabled := true
     if (name = "") {
@@ -606,6 +610,8 @@ CaptureKey(*) {
         return
     }
     Apply()
+    ToolTip("Zoom key set to " name)
+    SetTimer(() => ToolTip(), -1500)
 }
 
 CenterBoth(*) {
@@ -648,6 +654,18 @@ SmokeTest() {
     SetPos(500, 300), SetSrc(800, 450)
     ZoomOn(), Sleep(300), ZoomOff()
     FileAppend("zoom shapes + bubble ok`n", "*")
+    SetTimer(() => Send("q"), -400)
+    k1 := CaptureAnyKey()
+    SetTimer(() => Send("{Numpad5}"), -400)
+    k2 := CaptureAnyKey()
+    SetTimer(() => Send("{Escape}"), -400)
+    k3 := CaptureAnyKey()
+    FileAppend("captured: [" k1 "] [" k2 "] [" k3 "]`n", "*")
+    if (k1 != "q" || k2 != "Numpad5" || k3 != "")
+        throw Error("key capture returned the wrong keys")
+    if !(BindKey("q") && ChBindKey("Numpad5"))
+        throw Error("could not bind captured keys")
+    FileAppend("key capture + binding ok`n", "*")
     SetChKeyMode("hold"), SetChKeyMode("toggle")
     SwitchProfile(2), SwitchProfile(1)
     FileAppend("SMOKE OK`n", "*")

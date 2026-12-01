@@ -144,7 +144,7 @@ ChApplyVisibility() {
 
 ChangeChKey(*) {
     chKeyBtn.Enabled := false
-    chKeyTxt.Text := "Press any key..."
+    chKeyTxt.Text := "Press a key... (Esc = cancel)"
     name := CaptureAnyKey()
     chKeyBtn.Enabled := true
     if (name = "") {
@@ -155,6 +155,9 @@ ChangeChKey(*) {
         MsgBox(name " is already the zoom key. Pick a different key.", "CrosshairZoom", "Icon!")
     } else if !ChBindKey(name) {
         MsgBox("That key can't be used. Try another one.", "CrosshairZoom", "Icon!")
+    } else {
+        ToolTip("Crosshair key set to " name)
+        SetTimer(() => ToolTip(), -1500)
     }
     ChSync()
 }
