@@ -24,6 +24,7 @@
 ; ------------------------------------------------------------
 
 CoordMode("Mouse", "Screen")
+DetectHiddenWindows(true)     ; our overlay windows start hidden; let Win* functions find them
 
 ; ===== Defaults =====
 global SHAPES      := ["circle", "box", "rectangle", "hexagon", "star", "david", "heart"]
