@@ -3,6 +3,7 @@
 ;@Ahk2Exe-SetDescription CrosshairZoom - crosshair overlay and zoom bubble
 ;@Ahk2Exe-SetVersion 1.0.0
 #SingleInstance Force
+#Include %A_ScriptDir%\Crosshair.ahk   ; crosshair module (must load first: it sets up its globals)
 ; ------------------------------------------------------------
 ; CrosshairZoom - a crosshair overlay plus a zoom bubble you can place
 ; anywhere on screen, zooming in on any spot you choose.
@@ -652,4 +653,3 @@ SmokeTest() {
     ExitApp(0)
 }
 
-#Include %A_ScriptDir%\Crosshair.ahk
