@@ -1,4 +1,7 @@
 #Requires AutoHotkey v2.0 64-bit
+;@Ahk2Exe-SetName CrosshairZoom
+;@Ahk2Exe-SetDescription CrosshairZoom - crosshair overlay and zoom bubble
+;@Ahk2Exe-SetVersion 1.0.0
 #SingleInstance Force
 ; ------------------------------------------------------------
 ; CrosshairZoom - a crosshair overlay plus a zoom bubble you can place

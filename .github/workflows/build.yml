@@ -1,0 +1,50 @@
+name: Build CrosshairZoom.exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download AutoHotkey v2 and the Ahk2Exe compiler
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force ahk | Out-Null
+          Invoke-WebRequest https://www.autohotkey.com/download/ahk-v2.zip -OutFile ahk.zip
+          Expand-Archive ahk.zip -DestinationPath ahk -Force
+          $rel = Invoke-RestMethod https://api.github.com/repos/AutoHotkey/Ahk2Exe/releases/latest -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $asset = $rel.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1
+          Invoke-WebRequest $asset.browser_download_url -OutFile ahk2exe.zip
+          Expand-Archive ahk2exe.zip -DestinationPath ahk\Compiler -Force
+
+      - name: Compile to a single .exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Start-Process ahk\Compiler\Ahk2Exe.exe -Wait -NoNewWindow -ArgumentList `
+            '/in', 'CrosshairZoom.ahk', '/out', 'dist\CrosshairZoom.exe', '/base', 'ahk\AutoHotkey64.exe', '/silent', 'verbose'
+          if (-not (Test-Path dist\CrosshairZoom.exe)) { throw "Compile failed" }
+          Get-Item dist\CrosshairZoom.exe
+
+      - name: Upload the .exe (Actions tab -> this run -> Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CrosshairZoom
+          path: dist/CrosshairZoom.exe
+
+      - name: Attach to a GitHub Release (only when you push a tag like v1.0.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/CrosshairZoom.exe

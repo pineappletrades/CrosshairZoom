@@ -15,7 +15,18 @@ One window with a tab panel at the top lets you switch between **Crosshair** and
 
 ![Zoom bubble shapes](screenshots/all_shapes.png)
 
-## Setup
+## Download (no install needed)
+
+`CrosshairZoom.exe` is a single file that runs with nothing else installed. Settings are saved next to it in `CrosshairZoom.ini`.
+
+There are two ways to get it:
+
+- **From GitHub:** push this repo to GitHub. The included workflow (`.github/workflows/build.yml`) builds the .exe automatically. Open **Actions → latest run → Artifacts → CrosshairZoom** to download it. If you push a tag like `v1.0.0`, the .exe is also attached to a Release.
+- **On your own PC:** install AutoHotkey v2, open **AutoHotkey Dash → Compile**, choose `CrosshairZoom.ahk`, and click **Convert**. After that you can uninstall AutoHotkey, and the .exe keeps working.
+
+Windows SmartScreen may warn about a new unsigned .exe. Click **More info → Run anyway**.
+
+## Setup (running the script directly)
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/) (64-bit).
 2. Keep `CrosshairZoom.ahk` and `Crosshair.ahk` in the same folder.
